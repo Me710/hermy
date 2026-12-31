@@ -4,7 +4,7 @@ Source de vérité sur le Mac : data/sante.json (saisies faites dans Hermy, sur 
 Si Samuel (agent santé, aussi sur Telegram) tient un fichier sante-donnees.json au même format,
 ses jours complètent ceux de Hermy (une valeur saisie dans Hermy l'emporte).
 
-Format d'un jour : {"kg": 89.2, "steps": 8500, "sleep": 7.5, "waist": 96, "alcohol": 0,
+Format d'un jour : {"kg": 72.4, "steps": 8500, "sleep": 7.5, "waist": 84, "alcohol": 0,
                     "protein": true, "sessions": ["push"], "note": "…"}
 Format d'une charge : {"id": "…", "date": "2026-11-22", "exercise": "Développé haltères",
                        "sets": 3, "reps": 10, "kg": 18}
@@ -31,12 +31,12 @@ SAMUEL_DIRS = ("profiles/sante/workspace", "profiles/sante/home", "profiles/sant
 
 SESSIONS = ("push", "pull", "legs", "cardio", "autre")
 DEFAULT_SETTINGS = {
-    "start_kg": 89.65,
-    "start_date": "2026-11-22",
-    "goal_kg": 80.0,
+    "start_kg": 75.0,
+    "start_date": None,  # le jour du premier relevé, sinon aujourd'hui
+    "goal_kg": 70.0,
     "height_cm": None,
     "waist_threshold": 94.0,
-    "waist_goal": 90.0,
+    "waist_goal": 85.0,
     "steps_goal": 10000,
     "sleep_goal": 7.5,
     "sessions_goal": 3,
@@ -51,7 +51,7 @@ DEFAULT_SETTINGS = {
     ],
 }
 EQUIPMENT = ("halteres", "traction", "tapis", "banc", "elastiques", "kettlebell", "tapis_sol")
-# Bornes de saisie : une faute de frappe (« 892 » kg) est refusée plutôt qu'enregistrée.
+# Bornes de saisie : une faute de frappe (« 724 » kg) est refusée plutôt qu'enregistrée.
 DAY_FIELDS = {
     "kg": (30.0, 300.0, float),
     "steps": (0, 100000, int),
@@ -78,8 +78,7 @@ _SAMUEL = {"at": 0.0, "path": None}
 
 
 def _blank() -> dict:
-    # Point de départ connu (Samuel, 22 novembre) : la première pesée.
-    return {"version": 1, "settings": dict(DEFAULT_SETTINGS), "days": {"2026-11-22": {"kg": 89.65}}, "lifts": [], "updated": None}
+    return {"version": 1, "settings": dict(DEFAULT_SETTINGS), "days": {}, "lifts": [], "updated": None}
 
 
 def load() -> dict:
@@ -94,7 +93,14 @@ def load() -> dict:
     return doc
 
 
+def _date_start(doc: dict) -> None:
+    """Fixe la date de départ quand elle n'a pas été choisie."""
+    if not doc["settings"].get("start_date"):
+        doc["settings"]["start_date"] = min(doc["days"], default=date.today().isoformat())
+
+
 def _save(doc: dict) -> None:
+    _date_start(doc)
     doc["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     FILE.parent.mkdir(parents=True, exist_ok=True)
     tmp = FILE.with_suffix(".tmp")
@@ -280,6 +286,7 @@ def merged() -> dict:
             source["samuelFile"] = path.name
         except (OSError, ValueError):
             pass
+    _date_start(doc)
     doc["source"] = source
     doc["plan"] = plan()
     return doc

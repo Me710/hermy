@@ -1,11 +1,11 @@
 /* Hermy PWA — coquille hors-ligne, données toujours fraîches */
-const SHELL = "hermy-shell-v28";
+const SHELL = "hermy-shell-v29";
 const ASSETS = [
   "/",
   "/index.html",
   "/styles.css?v=27",
   "/theme.js?v=27",
-  "/app.js?v=27",
+  "/app.js?v=28",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

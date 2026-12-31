@@ -13,17 +13,17 @@ Onglet **Santé** de Hermy (`#/sante`, touche 7), sur le Mac comme sur le télé
 Une ligne, dans n'importe quel ordre. L'aperçu montre ce qui sera noté avant d'enregistrer.
 
 ```
-89.2 8500 7h30                      poids, pas, sommeil
-hier 88.9 9200 pas 6h45 push        la veille, avec une séance
-taille 96 · sans alcool · protéines ok
+72.4 8500 7h30                      poids, pas, sommeil
+hier 72.1 9200 pas 6h45 push        la veille, avec une séance
+taille 84 · sans alcool · protéines ok
 développé haltères 20 kg 3x10       une charge (exercice, kg, séries x répétitions)
 3 tractions
 planche 3 min                       la planche du jour (aussi « planche 180 s »)
 marche inclinée 30 min              cardio : minutes et séance cardio
-21/11 89.4                          corriger un autre jour
+21/11 72.6                          corriger un autre jour
 ```
 
-Séances : push (poussée), pull (tirage), legs (jambes), cardio. Une valeur hors limites (« 892 » kg) est refusée, jamais enregistrée.
+Séances : push (poussée), pull (tirage), legs (jambes), cardio. Une valeur hors limites (« 724 » kg) est refusée, jamais enregistrée.
 
 Dans ⌘K, une ligne qui n'est qu'un relevé est notée directement (« Noté pour Samuel ») ; une vraie question part aux agents comme d'habitude.
 
@@ -38,13 +38,13 @@ Trois onglets : `#/sante/jour`, `#/sante/progression`, `#/sante/exercices`.
 Détail de Progression :
 
 - **Où j'en suis** : poids en moyenne sur 7 jours (jamais une seule pesée), chemin parcouru vers l'objectif, rythme réel (régression sur 3 semaines, 3 pesées sur au moins 7 jours) comparé à la cible saine de 0,5 à 1 % du poids par semaine, tour de taille face au seuil et à la cible, repère IMC présenté comme un repère. Courbe du poids, force (meilleure charge par exercice principal et tendance sur 8 semaines), derniers relevés.
-- **Habitudes et jalons** : séances de la semaine (Push, Pull, Legs) et série de semaines complètes, pas et sommeil en moyenne sur 7 jours, protéines en premier, jours sans alcool, jalons de poids (−2,5 à −10 kg, mesurés sur la moyenne), de tour de taille (92, 90, 88 cm), de régularité (2 à 12 semaines), badges.
+- **Habitudes et jalons** : séances de la semaine (Push, Pull, Legs) et série de semaines complètes, pas et sommeil en moyenne sur 7 jours, protéines en premier, jours sans alcool, jalons de poids (−2,5 à −10 kg, mesurés sur la moyenne), de tour de taille (2 cm au-dessus de la cible, la cible, 2 cm en dessous), de régularité (2 à 12 semaines), badges.
 - **Niveau** : 1 + un niveau par kilo perdu (meilleure moyenne atteinte) + un niveau par tranche de 4 semaines complètes. Un niveau acquis reste acquis.
 - Un rythme plus rapide que la cible n'est jamais félicité : la tuile invite à en parler à Samuel.
 
 ## Données
 
-- Mac : `data/sante.json` (réglages, jours, charges). Départ : 89,65 kg le 22 novembre, objectif 80 kg, seuil de taille 94 cm, cible 90 cm. Les objectifs se changent dans l'onglet (bouton Objectifs).
+- Mac : `data/sante.json` (réglages, jours, charges). Le poids de départ, l'objectif et les repères de tour de taille se règlent dans l'onglet (bouton Objectifs).
 - Téléphone (Railway) : une saisie s'affiche tout de suite et attend que le Mac l'applique (toutes les 4 s), puis disparaît de la file. Le Mac fait foi.
 - Matériel par défaut : tapis de marche à la maison (4 % d'inclinaison, 3,8 mph au maximum) ; haltères ajustables, banc inclinable, barre de traction de porte et élastiques commandés.
 - Samuel : s'il écrit `sante-donnees.json` dans son dossier (`~/.hermes/profiles/sante/workspace/`, ou `HERMY_SANTE_FILE`), au format ci-dessous, ses jours complètent ceux de Hermy ; une valeur saisie dans Hermy l'emporte.
@@ -52,7 +52,7 @@ Détail de Progression :
 ```json
 {
   "days": {
-    "2026-11-23": { "kg": 89.2, "steps": 8500, "sleep": 7.5, "waist": 96, "alcohol": 0, "protein": true, "sessions": ["push"] }
+    "2026-11-23": { "kg": 72.4, "steps": 8500, "sleep": 7.5, "waist": 84, "alcohol": 0, "protein": true, "sessions": ["push"] }
   },
   "lifts": [
     { "id": "1", "date": "2026-11-23", "exercise": "Développé haltères", "sets": 3, "reps": 10, "kg": 20 }

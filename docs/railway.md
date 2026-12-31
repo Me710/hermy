@@ -4,7 +4,7 @@ Service en ligne : `https://hermy.christiannebot.ca` (domaine perso, certificat
 Let's Encrypt émis le 19 nov. 2026, HTTPS géré par Railway).
 Secours : `https://hermy-production.up.railway.app` (le même service).
 
-- Workspace : **YTILIKAN** (`nebotchristian6@gmail.com`)
+- Workspace : **YTILIKAN**
 - Projet : `hermy` (`7c4ed72c-4660-40c6-a6c3-8aca200819bc`)
 - Service : `hermy` (`b8e45bdc-0b16-4738-8bd2-917aa1fbc6ba`)
 - Volume : `hermy-volume` monté sur **/data** (instantané + historique de chat)
