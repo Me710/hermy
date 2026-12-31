@@ -1,0 +1,59 @@
+From c813f6582b5a7a7f6f970af278af2c8c62da6fc8 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:53:40 -0500
+Subject: [PATCH 12/15] =?UTF-8?q?P12=20feuille:=20r=C3=A9pondre=20dans=20l?=
+ =?UTF-8?q?e=20chat=20(utile=20hors=20du=20Mac)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ static/app.js | 21 ++++++++++++++++++---
+ 1 file changed, 18 insertions(+), 3 deletions(-)
+
+diff --git a/static/app.js b/static/app.js
+index 3d8079e..14baa21 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -656,7 +656,8 @@ async function openSheet(item) {
+   try {
+     const data = await api(`/api/session?agent=${encodeURIComponent(item.agent)}&session=${encodeURIComponent(item.session)}`);
+     if (data.error || !data.messages?.length) {
+-      body.replaceChildren(el("div", "bubble assistant", esc(item.text)));
++      // Hébergé : la session complète reste sur le Mac. On offre au moins de répondre.
++      body.replaceChildren(el("div", "bubble assistant", esc(item.text)), replyButton(item));
+       return;
+     }
+     body.replaceChildren(
+@@ -664,13 +665,27 @@ async function openSheet(item) {
+         const b = el("div", "bubble " + m.role);
+         b.innerHTML = `<span class="t">${m.role === "user" ? "Christian" : esc(data.agent)} · ${esc(m.time)}</span>${esc(m.text)}`;
+         return b;
+-      })
++      }),
++      replyButton(item)
+     );
+   } catch {
+-    body.replaceChildren(el("div", "bubble assistant", esc(item.text)));
++    body.replaceChildren(el("div", "bubble assistant", esc(item.text)), replyButton(item));
+   }
+ }
+ 
++function replyButton(item) {
++  const b = el("button", "ghost-btn");
++  b.type = "button";
++  b.textContent = `Répondre à ${item.agentName} dans le chat`;
++  b.onclick = () => {
++    closeSheet();
++    state.chatAgent = item.agent;
++    try { localStorage.setItem("hermy.chatAgent", item.agent); } catch {}
++    location.hash = "#/chat";
++  };
++  return b;
++}
++
+ function setSheetOpen(open) {
+   // Feuille fermée : hors tabulation. Ouverte : le reste de la page est inerte.
+   if (open && !state.sheetReturn) state.sheetReturn = document.activeElement;

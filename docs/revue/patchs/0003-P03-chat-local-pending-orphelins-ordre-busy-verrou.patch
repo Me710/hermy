@@ -1,0 +1,103 @@
+From 3928263dda22309d7c16a16192223f348d726a21 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:48:55 -0500
+Subject: [PATCH 03/15] P03 chat local: pending orphelins, ordre busy, verrou
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ server.py | 48 ++++++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 38 insertions(+), 10 deletions(-)
+
+diff --git a/server.py b/server.py
+index dc99f89..b3e3b17 100644
+--- a/server.py
++++ b/server.py
+@@ -299,6 +299,7 @@ def session_messages(agent_id: str, session_id: str) -> dict:
+ CHAT_DB = ROOT / "data" / "chat.db"
+ HERMES_BIN = HERMES / "hermes-agent" / "venv" / "bin" / "hermes"
+ CHAT_BUSY: set[str] = set()
++CHAT_LOCK = threading.Lock()
+ CHAT_TIMEOUT = 300
+ MAX_MESSAGE = 4000
+ 
+@@ -418,23 +419,41 @@ def run_agent_once(agent_id: str, prompt: str) -> tuple[str, str, str | None]:
+         return "error", "", f"{type(exc).__name__}: {exc}"
+ 
+ 
+-def _reply_worker(agent_id: str, prompt: str, row_id: int) -> None:
+-    try:
+-        status, text, err = run_agent_once(agent_id, prompt)
+-    finally:
+-        CHAT_BUSY.discard(agent_id)
++def recover_pending() -> None:
++    """Au démarrage, aucune réponse n'est en cours : toute ligne 'pending' est orpheline.
+ 
++    Sans ce nettoyage, le client (qui s'arrête au premier 'pending') ne montrerait
++    plus jamais la suite de la conversation de cet agent.
++    """
+     con = chat_db()
+     try:
+         con.execute(
+-            "UPDATE chat SET text = ?, status = ?, error = ? WHERE id = ?",
+-            (text, status, err, row_id),
++            "UPDATE chat SET status = 'error', error = ? WHERE status = 'pending'",
++            ("Réponse interrompue : le serveur a redémarré. Renvoie le message.",),
+         )
+         con.commit()
+     finally:
+         con.close()
+ 
+ 
++def _reply_worker(agent_id: str, prompt: str, row_id: int) -> None:
++    status, text, err = "error", "", "Erreur interne du serveur."
++    try:
++        status, text, err = run_agent_once(agent_id, prompt)
++    finally:
++        # La ligne est mise à jour AVANT de libérer l'agent : jamais « libre » avec un 'pending'.
++        con = chat_db()
++        try:
++            con.execute(
++                "UPDATE chat SET text = ?, status = ?, error = ? WHERE id = ?",
++                (text, status, err, row_id),
++            )
++            con.commit()
++        finally:
++            con.close()
++            CHAT_BUSY.discard(agent_id)
++
++
+ def chat_send(agent_id: str, text: str) -> int:
+     con = chat_db()
+     try:
+@@ -700,11 +719,19 @@ class Handler(BaseHTTPRequestHandler):
+         if len(text) > MAX_MESSAGE:
+             self.send_json({"error": f"message trop long ({MAX_MESSAGE} caractères max)"}, 400)
+             return
+-        if agent in CHAT_BUSY:
+-            self.send_json({"error": "cet agent est déjà en train de répondre"}, 409)
++        with CHAT_LOCK:  # vérifier-puis-réserver de façon atomique (serveur multithread)
++            busy = agent in CHAT_BUSY
++            if not busy:
++                CHAT_BUSY.add(agent)
++        if busy:
++            self.send_json({"error": "Cet agent est déjà en train de répondre."}, 409)
+             return
+ 
+-        row_id = chat_send(agent, text)
++        try:
++            row_id = chat_send(agent, text)
++        except Exception:
++            CHAT_BUSY.discard(agent)
++            raise
+         self.send_json({"ok": True, "id": row_id, "agent": agent})
+ 
+ 
+@@ -715,6 +742,7 @@ def main():
+     if HOST not in LOOPBACK and not TOKEN:
+         sys.exit("HERMY_HOST expose Hermy au réseau : définis d'abord HERMY_TOKEN dans .env.")
+     srv = ThreadingHTTPServer((HOST, port), Handler)
++    recover_pending()  # après le bind : une 2e instance (port occupé) ne touche pas aux réponses en cours
+     print(f"Hermy écoute sur http://{HOST}:{port}")
+     try:
+         srv.serve_forever()

@@ -1,0 +1,13 @@
+# secrets et données locales : jamais dans git
+.env
+data/
+logs/
+__pycache__/
+*.pyc
+.DS_Store
+deploy/hostinger/dist/
+models/
+.dictee-cle
+.dictee-ordre
+.voix-cle
+.voix.json

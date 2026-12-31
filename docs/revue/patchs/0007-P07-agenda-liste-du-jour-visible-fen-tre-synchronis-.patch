@@ -1,0 +1,199 @@
+From 5351a901626c19b6380bab0a96266e2ce8c53f51 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:51:41 -0500
+Subject: [PATCH 07/15] =?UTF-8?q?P07=20agenda:=20liste=20du=20jour=20visib?=
+ =?UTF-8?q?le,=20fen=C3=AAtre=20synchronis=C3=A9e=20=C3=A9largie=20et=20si?=
+ =?UTF-8?q?gnal=C3=A9e?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ deploy/railway/app/server.js | 11 ++++++++++-
+ static/app.js                | 27 ++++++++++++++++-----------
+ static/styles.css            |  5 ++++-
+ sync.py                      | 12 ++++++++----
+ 4 files changed, 38 insertions(+), 17 deletions(-)
+
+diff --git a/deploy/railway/app/server.js b/deploy/railway/app/server.js
+index ff3ee25..7e76c8f 100644
+--- a/deploy/railway/app/server.js
++++ b/deploy/railway/app/server.js
+@@ -155,6 +155,14 @@ function body(req) {
+   });
+ }
+ 
++// Fenêtre couverte par l'instantané (sync.py) : au-delà, « aucun événement » serait un mensonge.
++function snapRange(snap) {
++  if (!snap || !snap.start || !snap.days) return null;
++  const end = new Date(Date.parse(snap.start + "T00:00:00Z"));
++  end.setUTCDate(end.getUTCDate() + Number(snap.days));
++  return { start: snap.start, end: end.toISOString().slice(0, 10) };
++}
++
+ function getChat() {
+   return readJson(CHAT, { next: 1, items: [] });
+ }
+@@ -346,7 +354,7 @@ const server = http.createServer(async (req, res) => {
+         end.setDate(end.getDate() + days);
+         const endISO = end.toISOString().slice(0, 10);
+         const events = (snap.events || []).filter((e) => e.date >= start && e.date < endISO);
+-        return send(res, 200, { start, days, events });
++        return send(res, 200, { start, days, events, range: snapRange(snap) });
+       }
+ 
+       if (p === "/api/day") {
+@@ -355,6 +363,7 @@ const server = http.createServer(async (req, res) => {
+           date: day,
+           events: (snap.events || []).filter((e) => e.date === day),
+           items: (snap.journal || []).filter((i) => i.date === day),
++          range: snapRange(snap),
+         });
+       }
+ 
+diff --git a/static/app.js b/static/app.js
+index b683af0..c4eb33b 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -251,15 +251,19 @@ function viewToday() {
+   return loadDay(dayISO);
+ }
+ 
++// L'hôte ne connaît que la fenêtre poussée par sync.py ; en local, tout est couvert.
++const outOfRange = (data, dayISO) => !!data.range && (dayISO < data.range.start || dayISO >= data.range.end);
++
+ async function loadDay(dayISO) {
+   const { a: timeline, b: feedBox } = { a: $("#timeline"), b: $("#day-feed") };
+   try {
+     const data = await api(`/api/day?date=${dayISO}`);
+     const events = data.events || [];
+     timeline.replaceChildren(...events.map(renderEvent));
++    const out = outOfRange(data, dayISO);
+     if (!events.length) {
+-      timeline.replaceChildren(el("div", "empty", "Aucun événement ce jour-là."));
+-      showNext(timeline, dayISO);
++      timeline.replaceChildren(el("div", "empty", out ? "Hors de la période synchronisée par le Mac." : "Aucun événement ce jour-là."));
++      if (!out) showNext(timeline, dayISO);
+     }
+     $("#ev-count").textContent = events.length ? `${events.length} élément${events.length > 1 ? "s" : ""}` : "";
+ 
+@@ -277,7 +281,7 @@ async function loadDay(dayISO) {
+ 
+     const proCount = events.filter((e) => e.family === "pro").length;
+     $("#today-sum").textContent = [
+-      events.length ? `${events.length} rendez-vous` : "Journée libre",
++      events.length ? `${events.length} rendez-vous` : out ? "Agenda non synchronisé pour ce jour" : "Journée libre",
+       proCount ? `${proCount} pro` : null,
+       items.length ? `${items.length} message${items.length > 1 ? "s" : ""} d’agent${items.length > 1 ? "s" : ""}` : null,
+     ].filter(Boolean).join(" · ");
+@@ -352,22 +356,18 @@ function renderFeedItem(item, idx = 0) {
+ 
+ function viewAgenda() {
+   const wrap = el("div", "view-enter");
++  // Pas de hero ici : sur iPhone il repoussait la liste du jour sous la ligne de flottaison.
+   wrap.innerHTML = `
+-    <section class="hero" style="padding-bottom:8px">
+-      <div class="eyebrow">Calendrier unifié</div>
+-      <h1>Tous mes calendriers</h1>
+-      <div class="sub">Outlook, Google, iCloud et jours fériés dans une seule grille.</div>
+-    </section>
+     <section class="month-card">
+       <div class="month-head">
+         <button class="icon-btn" id="m-prev" aria-label="Mois précédent">‹</button>
+-        <div class="label" id="m-label"></div>
++        <h1 class="label" id="m-label"></h1>
+         <button class="icon-btn" id="m-next" aria-label="Mois suivant">›</button>
+       </div>
+       <div class="grid7" id="dow-row"></div>
+       <div class="grid7" id="month-grid"></div>
++      <div class="month-foot" id="agenda-filters"></div>
+     </section>
+-    <div class="chips" id="agenda-filters"></div>
+     <section class="day-list">
+       <div class="section-head"><h2 id="sel-label">Journée</h2><span class="count" id="sel-count"></span></div>
+       <div class="timeline" id="sel-timeline"><div class="skeleton"></div></div>
+@@ -382,10 +382,12 @@ function viewAgenda() {
+   $("#m-next").onclick = () => { state.month = new Date(state.month.getFullYear(), state.month.getMonth() + 1, 1); load(); };
+ 
+   const chip = el("button", "chip" + (state.hideHolidays ? "" : " active"), "Jours fériés");
++  chip.setAttribute("aria-pressed", String(!state.hideHolidays));
+   chip.onclick = () => {
+     state.hideHolidays = !state.hideHolidays;
+     try { localStorage.setItem("hermy.hideHolidays", state.hideHolidays ? "1" : "0"); } catch {}
+     chip.classList.toggle("active", !state.hideHolidays);
++    chip.setAttribute("aria-pressed", String(!state.hideHolidays));
+     loadMonth();
+   };
+   $("#agenda-filters").replaceChildren(chip);
+@@ -442,7 +444,10 @@ async function loadMonth() {
+   const tl = $("#sel-timeline");
+   tl.replaceChildren(...selEvents.map(renderEvent));
+   if (!selEvents.length) {
+-    tl.replaceChildren(el("div", "empty", data.error ? "Calendrier indisponible." : "Journée sans rendez-vous."));
++    tl.replaceChildren(el("div", "empty",
++      data.error ? "Calendrier indisponible."
++      : outOfRange(data, selISO) ? "Hors de la période synchronisée par le Mac."
++      : "Journée sans rendez-vous."));
+   }
+ }
+ 
+diff --git a/static/styles.css b/static/styles.css
+index 02df9f8..5ff9728 100644
+--- a/static/styles.css
++++ b/static/styles.css
+@@ -363,6 +363,7 @@ main {
+ 
+ /* ---------- agenda / mois ---------- */
+ .month-card {
++  margin-top: 8px;
+   background: var(--card);
+   border: 1px solid var(--line);
+   border-radius: 22px;
+@@ -375,7 +376,9 @@ main {
+   margin-bottom: 12px;
+   padding: 0 4px;
+ }
+-.month-head .label { font-size: 15px; font-weight: 600; text-transform: capitalize; }
++.month-head .label { margin: 0; font-size: 15px; font-weight: 600; text-transform: capitalize; }
++.month-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
++.month-foot .chip { padding: 5px 11px; font-size: 12px; }
+ .month-head .nav { display: flex; gap: 6px; }
+ 
+ .grid7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+diff --git a/sync.py b/sync.py
+index 2e58fd7..41b9b5b 100644
+--- a/sync.py
++++ b/sync.py
+@@ -25,7 +25,7 @@ import time
+ import urllib.error
+ import urllib.parse
+ import urllib.request
+-from datetime import date
++from datetime import date, timedelta
+ from pathlib import Path
+ 
+ ROOT = Path(__file__).resolve().parent
+@@ -109,14 +109,18 @@ def call(path: str, payload: dict | None = None, timeout: int = 60) -> dict:
+     return json.loads(body)
+ 
+ 
++# Fenêtre poussée : le mois écoulé (hier, début du mois affiché) + 3 mois devant.
++SNAP_BACK, SNAP_DAYS = 31, 120
++
++
+ def push_snapshot() -> dict:
+-    start = date.today().isoformat()
+-    events, err = server.fetch_events(start, 60)
++    start = (date.today() - timedelta(days=SNAP_BACK)).isoformat()
++    events, err = server.fetch_events(start, SNAP_DAYS)
+     feed = server.load_feed(force=True)[:800]
+     snapshot = {
+         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+         "start": start,
+-        "days": 60,
++        "days": SNAP_DAYS,
+         "error": err,
+         "events": events,
+         "journal": feed,

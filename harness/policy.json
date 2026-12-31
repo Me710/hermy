@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "_lisezmoi": "Niveaux d'accord. 0 et 1 : libres (l'agent lit et prépare). 2 : accord simple, « oui, vas-y » suffit. 3 : confirmation à l'écran. « interdit » : bloqué pour tous les agents, aucun accord possible. Un type inconnu est traité au niveau 3.",
+  "levels": {
+    "0": "Lire",
+    "1": "Préparer",
+    "2": "Agir, réversible",
+    "3": "Agir, sans retour"
+  },
+  "labels": {
+    "calendar.create": "Créer un événement",
+    "calendar.update": "Modifier un événement",
+    "calendar.delete": "Supprimer un événement",
+    "reminder.create": "Créer un rappel",
+    "task.create": "Ajouter une tâche",
+    "email.archive": "Archiver un courriel",
+    "email.label": "Classer un courriel",
+    "email.send": "Envoyer un courriel",
+    "message.send": "Envoyer un message",
+    "file.write": "Écrire un fichier",
+    "cv.update": "Mettre à jour le CV",
+    "publish": "Publier",
+    "delete": "Supprimer",
+    "share": "Partager"
+  },
+  "actions": {
+    "read": 0,
+    "draft": 1,
+    "note": 1,
+    "calendar.create": 2,
+    "calendar.update": 2,
+    "reminder.create": 2,
+    "task.create": 2,
+    "email.archive": 2,
+    "email.label": 2,
+    "file.write": 2,
+    "cv.update": 2,
+    "calendar.delete": 3,
+    "email.send": 3,
+    "message.send": 3,
+    "publish": 3,
+    "delete": 3,
+    "share": 3
+  },
+  "forbidden": ["payment", "transfer", "purchase", "trade", "credentials", "password", "policy", "charter"],
+  "unknown_level": 3
+}

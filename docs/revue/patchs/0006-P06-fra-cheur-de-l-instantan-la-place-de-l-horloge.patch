@@ -1,0 +1,148 @@
+From 21ba07d73255a44dbf25058a4844b86bdb5d007f Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:51:00 -0500
+Subject: [PATCH 06/15] =?UTF-8?q?P06=20fra=C3=AEcheur=20de=20l'instantan?=
+ =?UTF-8?q?=C3=A9=20=C3=A0=20la=20place=20de=20l'horloge?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ static/app.js     | 57 ++++++++++++++++++++++++++++++++++++++++++-----
+ static/index.html |  2 +-
+ static/styles.css |  5 ++++-
+ 3 files changed, 56 insertions(+), 8 deletions(-)
+
+diff --git a/static/app.js b/static/app.js
+index ae0c462..b683af0 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -138,6 +138,8 @@ const state = {
+   feedState: "idle", // idle | loading | ok | error
+   feedTotal: 0,
+   hiddenAt: 0,
++  health: null, // dernière réponse de /api/health (hosted, age_s)
++  healthAt: 0,
+ };
+ 
+ /* ------------------------------------------------------------------ utilitaires */
+@@ -710,12 +712,20 @@ function renderChatMsg(m) {
+   return row;
+ }
+ 
++// Âge de l'instantané Railway en secondes (0 en local : données lues en direct).
++function syncAge() {
++  const h = state.health;
++  if (!h?.hosted || h.age_s == null) return 0;
++  return h.age_s + (Date.now() - state.healthAt) / 1000;
++}
++
+ function renderTyping() {
+   const meta = chatMeta(state.chatAgent);
++  const away = syncAge() > 600; // le Mac ne pousse plus : la réponse attendra son réveil
+   const row = el("div", "msg them typing");
+   row.id = "typing";
+   row.innerHTML = `<img class="msg-av" src="/avatars/${state.chatAgent}.jpg" alt="" onerror="this.remove()">
+-    <div class="msg-col"><div class="bubble"><span class="dots3"><i></i><i></i><i></i></span><span class="typing-label">${esc(meta.name)} écrit…</span></div></div>`;
++    <div class="msg-col"><div class="bubble"><span class="dots3"><i></i><i></i><i></i></span><span class="typing-label">${away ? `En attente du Mac — ${esc(meta.name)} répondra à son réveil` : `${esc(meta.name)} écrit…`}</span></div></div>`;
+   return row;
+ }
+ 
+@@ -890,6 +900,11 @@ async function boot() {
+       showGate();
+       return;
+     }
++    if (probe.ok) {
++      state.health = await probe.json().catch(() => null);
++      state.healthAt = Date.now();
++      tick();
++    }
+   } catch {
+     /* réseau : on laisse les vues afficher leur état */
+   }
+@@ -1182,6 +1197,7 @@ document.addEventListener("visibilitychange", () => {
+     return;
+   }
+   if ($("#chat-thread")) loadChat(false);
++  refreshHealth();
+   if (state.hiddenAt && Date.now() - state.hiddenAt > 120000) {
+     state.cache.clear();
+     loadFeed();
+@@ -1193,12 +1209,41 @@ window.addEventListener("scroll", () => {
+   $("#topbar").classList.toggle("scrolled", window.scrollY > 6);
+ }, { passive: true });
+ 
+-const tick = () => {
+-  const n = new Date();
+-  $("#clock").textContent = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+-};
+-tick();
++function tick() {
++  const node = $("#sync");
++  const h = state.health;
++  if (!node || !h) return;
++  if (!h.hosted) {
++    node.textContent = "en direct";
++    node.className = "sync live";
++    return;
++  }
++  if (h.age_s == null) {
++    node.textContent = "jamais synchronisé";
++    node.className = "sync";
++    return;
++  }
++  const age = syncAge();
++  node.textContent =
++    age < 180 ? "à jour"
++    : age < 3600 ? `il y a ${Math.round(age / 60)} min`
++    : age < 86400 ? `il y a ${Math.round(age / 3600)} h`
++    : `il y a ${Math.round(age / 86400)} j`;
++  node.className = "sync" + (age < 600 ? " live" : "");
++  node.title = "Dernier instantané reçu du Mac";
++}
++
++async function refreshHealth() {
++  try {
++    state.health = await api("/api/health");
++    state.healthAt = Date.now();
++    tick();
++  } catch {}
++}
+ setInterval(tick, 20000);
++setInterval(() => {
++  if (!document.hidden) refreshHealth();
++}, 120000);
+ 
+ if ("serviceWorker" in navigator) {
+   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+diff --git a/static/index.html b/static/index.html
+index c0cacec..fa3a9bc 100644
+--- a/static/index.html
++++ b/static/index.html
+@@ -17,7 +17,7 @@
+ <header class="topbar" id="topbar">
+   <div class="brand"><span class="dot"></span> Hermy</div>
+   <div class="head-right">
+-    <span class="clock" id="clock"></span>
++    <span class="sync" id="sync" title="Fraîcheur des données"></span>
+     <button class="icon-btn" id="security-btn" title="Sécurité" aria-label="Sécurité">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+     </button>
+diff --git a/static/styles.css b/static/styles.css
+index 40795c6..02df9f8 100644
+--- a/static/styles.css
++++ b/static/styles.css
+@@ -71,7 +71,10 @@ a { color: var(--orange); text-decoration: none; }
+ }
+ 
+ .head-right { display: flex; align-items: center; gap: 10px; }
+-.clock { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
++/* fraîcheur des données (remplace l'horloge, doublon de la barre d'état iOS) */
++.sync { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
++.sync::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
++.sync.live::before { background: var(--orange); }
+ 
+ .icon-btn {
+   width: 34px;

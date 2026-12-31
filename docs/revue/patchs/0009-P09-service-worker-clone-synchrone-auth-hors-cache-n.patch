@@ -1,0 +1,68 @@
+From 9f2fc7bba4aca05d452f87a6592cb9b3980f19fe Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:52:28 -0500
+Subject: [PATCH 09/15] =?UTF-8?q?P09=20service=20worker:=20clone=20synchro?=
+ =?UTF-8?q?ne,=20/auth=20hors=20cache,=20navigation=20r=C3=A9seau=20d'abor?=
+ =?UTF-8?q?d?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ static/sw.js | 41 +++++++++++++++++++++++++++--------------
+ 1 file changed, 27 insertions(+), 14 deletions(-)
+
+diff --git a/static/sw.js b/static/sw.js
+index 2e640b6..b2ac9e7 100644
+--- a/static/sw.js
++++ b/static/sw.js
+@@ -22,20 +22,33 @@ self.addEventListener("activate", (e) => {
+   );
+ });
+ 
++const store = (key, res) => {
++  // clone() AVANT de rendre la réponse : plus tard, le corps peut être déjà consommé.
++  if (res.ok) {
++    const copy = res.clone();
++    caches.open(SHELL).then((c) => c.put(key, copy));
++  }
++  return res;
++};
++
+ self.addEventListener("fetch", (e) => {
+-  const url = new URL(e.request.url);
+-  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+-  if (url.pathname.startsWith("/api/")) return; // réseau d'abord, jamais mis en cache
++  const req = e.request;
++  const url = new URL(req.url);
++  if (req.method !== "GET" || url.origin !== location.origin) return;
++  // Données et authentification : jamais en cache (sinon /auth/state périmé).
++  if (/^\/(api|auth|sync)\//.test(url.pathname)) return;
+ 
+-  e.respondWith(
+-    caches.match(e.request).then((hit) => {
+-      const net = fetch(e.request)
+-        .then((res) => {
+-          if (res.ok) caches.open(SHELL).then((c) => c.put(e.request, res.clone()));
+-          return res;
+-        })
+-        .catch(() => hit);
+-      return hit || net;
+-    })
+-  );
++  if (req.mode === "navigate") {
++    // Réseau d'abord : index.html toujours frais en ligne, coquille hors ligne.
++    // Rangé sous "/" : ni ?token=… ni #route ne deviennent des clés de cache.
++    e.respondWith(
++      fetch(req)
++        .then((res) => store("/", res))
++        .catch(() => caches.match("/"))
++    );
++    return;
++  }
++
++  // Fichiers versionnés (?v=N), icônes, avatars : cache d'abord.
++  e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => store(req, res))));
+ });

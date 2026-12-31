@@ -1,0 +1,145 @@
+From 57011978f68a1605a46a04a6adf072cd2a05fcb4 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:48:38 -0500
+Subject: [PATCH 02/15] P02 serveur local: loopback, origine, /auth/token
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ server.py | 69 ++++++++++++++++++++++++++++++++++++++++++-------------
+ 1 file changed, 53 insertions(+), 16 deletions(-)
+
+diff --git a/server.py b/server.py
+index 7ae96b8..dc99f89 100644
+--- a/server.py
++++ b/server.py
+@@ -6,6 +6,7 @@ Lancer : python3 server.py [--port 8787]
+ """
+ from __future__ import annotations
+ 
++import hmac
+ import json
+ import os
+ import re
+@@ -26,6 +27,10 @@ STATIC = ROOT / "static"
+ AGENDA_SCRIPT = HERMES / "scripts" / "agenda_today.sh"
+ PORT = int(os.environ.get("HERMY_PORT", "8787"))
+ TOKEN = os.environ.get("HERMY_TOKEN", "").strip()
++# Écoute locale par défaut. Exposer au Wi-Fi exige HERMY_HOST=0.0.0.0 ET un HERMY_TOKEN.
++HOST = os.environ.get("HERMY_HOST", "127.0.0.1").strip()
++LOOPBACK = {"127.0.0.1", "localhost", "::1"}
++MAX_BODY = 64 * 1024
+ 
+ AGENTS = [
+     {"id": "hermy", "name": "Hermy", "role": "Coordination", "db": HERMES / "state.db", "initials": "H"},
+@@ -468,7 +473,7 @@ class Handler(BaseHTTPRequestHandler):
+         self.send_header("Content-Length", str(len(body)))
+         self.send_header("Cache-Control", "no-store")
+         if getattr(self, "_set_cookie", False):
+-            self.send_header("Set-Cookie", f"hermy_token={TOKEN}; Path=/; Max-Age=31536000; SameSite=Lax")
++            self.send_header("Set-Cookie", f"hermy_token={TOKEN}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly")
+         self.end_headers()
+         self.wfile.write(body)
+ 
+@@ -483,6 +488,7 @@ class Handler(BaseHTTPRequestHandler):
+             ".json": "application/json; charset=utf-8",
+             ".webmanifest": "application/manifest+json; charset=utf-8",
+             ".png": "image/png",
++            ".jpg": "image/jpeg",
+             ".svg": "image/svg+xml",
+             ".ico": "image/x-icon",
+         }.get(path.suffix, "application/octet-stream")
+@@ -492,20 +498,33 @@ class Handler(BaseHTTPRequestHandler):
+         self.send_header("Content-Length", str(len(data)))
+         self.send_header("Cache-Control", cache)
+         if getattr(self, "_set_cookie", False):
+-            self.send_header("Set-Cookie", f"hermy_token={TOKEN}; Path=/; Max-Age=31536000; SameSite=Lax")
++            self.send_header("Set-Cookie", f"hermy_token={TOKEN}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly")
+         self.end_headers()
+         self.wfile.write(data)
+ 
++    def _host(self) -> str:
++        return (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
++
+     def _auth_ok(self, qs) -> bool:
+         if not TOKEN:
+-            return True
+-        supplied = qs.get("token", [""])[0]
+-        cookie = self.headers.get("Cookie", "") or ""
+-        header = (self.headers.get("Authorization", "") or "").replace("Bearer ", "").strip()
+-        if supplied == TOKEN:
++            # Sans jeton, seul le Mac lui-même est admis (garde-fou contre le rebinding DNS).
++            return self._host() in LOOPBACK
++        same = lambda v: bool(v) and hmac.compare_digest(v.encode(), TOKEN.encode())
++        if same(qs.get("token", [""])[0]):
+             self._set_cookie = True
+             return True
+-        return header == TOKEN or f"hermy_token={TOKEN}" in cookie
++        header = (self.headers.get("Authorization") or "").removeprefix("Bearer ").strip()
++        jar = dict(
++            p.strip().split("=", 1) for p in (self.headers.get("Cookie") or "").split(";") if "=" in p
++        )
++        return same(header) or same(jar.get("hermy_token", ""))
++
++    def _origin_ok(self) -> bool:
++        """Refuse les POST venus d'une autre origine (CSRF depuis une page web quelconque)."""
++        origin = self.headers.get("Origin")
++        if origin and urllib.parse.urlparse(origin).netloc != (self.headers.get("Host") or ""):
++            return False
++        return "application/json" in (self.headers.get("Content-Type") or "")
+ 
+     # -- routes -------------------------------------------------------------
+     def do_GET(self):
+@@ -641,17 +660,33 @@ class Handler(BaseHTTPRequestHandler):
+     def do_POST(self):
+         parsed = urllib.parse.urlparse(self.path)
+         qs = urllib.parse.parse_qs(parsed.query)
+-        if not self._auth_ok(qs):
+-            self.send_json({"error": "jeton requis"}, 401)
+-            return
+-        if parsed.path != "/api/chat":
+-            self.send_json({"error": "not found"}, 404)
++        if not self._origin_ok():
++            self.send_json({"error": "Requête refusée (origine ou format)."}, 403)
+             return
+         try:
+             length = int(self.headers.get("Content-Length") or 0)
++            if length > MAX_BODY:
++                raise ValueError("trop long")
+             payload = json.loads(self.rfile.read(length) or b"{}")
+         except Exception:
+-            self.send_json({"error": "json invalide"}, 400)
++            self.send_json({"error": "JSON invalide."}, 400)
++            return
++
++        if parsed.path == "/auth/token":
++            # Même contrat que le jumeau Node : l'écran d'accès poste ici.
++            supplied = str(payload.get("token") or "").strip()
++            if TOKEN and not hmac.compare_digest(supplied.encode(), TOKEN.encode()):
++                self.send_json({"error": "Jeton refusé."}, 401)
++                return
++            self._set_cookie = bool(TOKEN)
++            self.send_json({"ok": True})
++            return
++
++        if not self._auth_ok(qs):
++            self.send_json({"error": "Jeton requis."}, 401)
++            return
++        if parsed.path != "/api/chat":
++            self.send_json({"error": "Route inconnue."}, 404)
+             return
+ 
+         agent = str(payload.get("agent") or "").strip()
+@@ -677,8 +712,10 @@ def main():
+     port = PORT
+     if "--port" in sys.argv:
+         port = int(sys.argv[sys.argv.index("--port") + 1])
+-    srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+-    print(f"Hermy écoute sur http://127.0.0.1:{port}")
++    if HOST not in LOOPBACK and not TOKEN:
++        sys.exit("HERMY_HOST expose Hermy au réseau : définis d'abord HERMY_TOKEN dans .env.")
++    srv = ThreadingHTTPServer((HOST, port), Handler)
++    print(f"Hermy écoute sur http://{HOST}:{port}")
+     try:
+         srv.serve_forever()
+     except KeyboardInterrupt:

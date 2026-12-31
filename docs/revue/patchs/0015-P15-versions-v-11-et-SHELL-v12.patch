@@ -1,0 +1,55 @@
+From 879bc1eb6ef5afea0a0737faf0dd849dd5e83ee9 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:54:03 -0500
+Subject: [PATCH 15/15] P15 versions ?v=11 et SHELL v12
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ static/index.html | 6 +++---
+ static/sw.js      | 8 ++++----
+ 2 files changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/static/index.html b/static/index.html
+index 7de44b5..7aa42d4 100644
+--- a/static/index.html
++++ b/static/index.html
+@@ -10,8 +10,8 @@
+ <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" />
+ <meta name="apple-mobile-web-app-capable" content="yes" />
+ <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+-<link rel="stylesheet" href="/styles.css?v=10" />
+-<link rel="stylesheet" href="/styles-v2.css?v=10" />
++<link rel="stylesheet" href="/styles.css?v=11" />
++<link rel="stylesheet" href="/styles-v2.css?v=11" />
+ </head>
+ <body>
+ <header class="topbar" id="topbar">
+@@ -69,6 +69,6 @@
+   <div class="sheet-body" id="sheet-body"></div>
+ </section>
+ 
+-<script src="/app.js?v=10"></script>
++<script src="/app.js?v=11"></script>
+ </body>
+ </html>
+diff --git a/static/sw.js b/static/sw.js
+index b2ac9e7..03ad14d 100644
+--- a/static/sw.js
++++ b/static/sw.js
+@@ -1,11 +1,11 @@
+ /* Hermy PWA — coquille hors-ligne, données toujours fraîches */
+-const SHELL = "hermy-shell-v11";
++const SHELL = "hermy-shell-v12";
+ const ASSETS = [
+   "/",
+   "/index.html",
+-  "/styles.css?v=10",
+-  "/styles-v2.css?v=10",
+-  "/app.js?v=10",
++  "/styles.css?v=11",
++  "/styles-v2.css?v=11",
++  "/app.js?v=11",
+   "/manifest.webmanifest",
+   "/icons/icon-192.png",
+   "/icons/icon-512.png",

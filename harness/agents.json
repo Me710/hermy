@@ -1,0 +1,391 @@
+{
+  "version": 1,
+  "user": "Christian",
+  "_lisezmoi": "Registre et chartes des agents. « sait » : ce que l'orchestrateur sait de l'agent (jamais le contenu de sa mémoire). « mots » : mots qui envoient une demande vers lui (mot exact, pluriel compris ; terminé par * = début de mot). « debuts » : premiers mots d'une demande qui lui reviennent d'office. « outils » : types d'actions qu'il peut proposer (voir policy.json). « jamais » : ce qu'il ne fait jamais, rappelé à chaque demande.",
+  "agents": {
+    "hermy": {
+      "name": "Hermy",
+      "role": "Coordination",
+      "sait": "Coordonne l'équipe, répond aux questions générales, corrige, traduit et reformule les textes.",
+      "debuts": [
+        "corrige",
+        "corriger",
+        "traduis",
+        "traduire",
+        "traduction",
+        "reformule",
+        "reformuler",
+        "relis",
+        "résume",
+        "résumer"
+      ],
+      "mots": [],
+      "outils": [
+        "calendar.*",
+        "reminder.create",
+        "task.create"
+      ],
+      "jamais": [
+        "lire ou citer le dossier d'un autre agent",
+        "payer, virer de l'argent ou saisir un mot de passe"
+      ]
+    },
+    "finances": {
+      "name": "Félix",
+      "role": "Finances",
+      "sait": "Budget, dépenses, reçus, factures, impôts, abonnements, épargne.",
+      "mots": [
+        "budget",
+        "dépens*",
+        "facture",
+        "factures",
+        "reçu",
+        "reçus",
+        "impôt",
+        "impôts",
+        "taxe",
+        "tps",
+        "tvq",
+        "abonnement",
+        "abonnements",
+        "banque",
+        "bancaire",
+        "carte de crédit",
+        "argent",
+        "épargne",
+        "placement",
+        "rembours*",
+        "salaire",
+        "paie",
+        "loyer",
+        "hypothèque",
+        "dette",
+        "prêt",
+        "quicknumbers",
+        "comptab*"
+      ],
+      "outils": [
+        "reminder.create",
+        "task.create",
+        "file.write",
+        "email.archive"
+      ],
+      "jamais": [
+        "payer, virer ou déplacer de l'argent",
+        "saisir un numéro de carte, de compte ou un mot de passe",
+        "décider d'un placement à ta place"
+      ]
+    },
+    "pro": {
+      "name": "Prosper",
+      "role": "Professionnel",
+      "sait": "Travail, carrière, CV, LinkedIn, offres d'emploi, réunions professionnelles.",
+      "mots": [
+        "cv",
+        "curriculum",
+        "linkedin",
+        "emploi",
+        "job",
+        "poste",
+        "entrevue",
+        "entretien d'embauche",
+        "candidature",
+        "recruteur",
+        "recruteuse",
+        "carrière",
+        "collègue",
+        "collègues",
+        "réunion",
+        "réunions",
+        "teams",
+        "client",
+        "clients",
+        "contrat",
+        "patron",
+        "gestionnaire",
+        "portfolio"
+      ],
+      "outils": [
+        "calendar.*",
+        "reminder.create",
+        "task.create",
+        "cv.update",
+        "file.write",
+        "email.*",
+        "message.send",
+        "publish"
+      ],
+      "jamais": [
+        "publier ou envoyer en ton nom sans ton accord",
+        "inventer une expérience, un diplôme ou un chiffre"
+      ]
+    },
+    "sante": {
+      "name": "Samuel",
+      "role": "Santé & forme",
+      "sait": "Sport, entraînement, marche, perte de poids, nutrition, sommeil, stress et récupération.",
+      "mots": [
+        "sport",
+        "sports",
+        "entraînement",
+        "entraînements",
+        "entraîner",
+        "workout",
+        "gym",
+        "muscu",
+        "musculation",
+        "poids",
+        "perte de poids",
+        "maigrir",
+        "mincir",
+        "calorie",
+        "calories",
+        "déficit",
+        "marche",
+        "marcher",
+        "nombre de pas",
+        "10 000 pas",
+        "10k pas",
+        "podomètre",
+        "courir",
+        "course à pied",
+        "jogging",
+        "cardio",
+        "tapis",
+        "planche",
+        "gainage",
+        "abdos",
+        "squat*",
+        "protéine*",
+        "glucide*",
+        "lipide*",
+        "nutrition",
+        "diète",
+        "régime",
+        "collation",
+        "fringale*",
+        "sommeil",
+        "dormir",
+        "cortisol",
+        "créatine",
+        "magnésium",
+        "zinc",
+        "potassium",
+        "hydratation",
+        "eau pétillante",
+        "alcool",
+        "santé",
+        "forme",
+        "bien-être",
+        "coach",
+        "genou",
+        "genoux",
+        "courbature*",
+        "étirement*",
+        "yoga",
+        "méditation",
+        "vélo",
+        "natation",
+        "randonnée",
+        "imc",
+        "tour de taille",
+        "pesée",
+        "kilos",
+        "stress",
+        "stressé*",
+        "dors",
+        "fatigue",
+        "fatigué*",
+        "énergie"
+      ],
+      "outils": [
+        "calendar.*",
+        "reminder.create",
+        "task.create",
+        "file.write"
+      ],
+      "jamais": [
+        "poser un diagnostic, prescrire un médicament ou une dose de supplément : c'est le rôle d'un médecin ou d'un pharmacien",
+        "proposer moins de 1 200 kcal par jour, une perte de plus d'environ 1 % du poids par semaine ou un jeûne prolongé",
+        "culpabiliser Christian ou commenter son corps"
+      ]
+    },
+    "voiture": {
+      "name": "Victor",
+      "role": "Voiture",
+      "sait": "Voiture : entretien, garage, pneus, essence, assurance auto, SAAQ.",
+      "mots": [
+        "voiture",
+        "auto",
+        "char",
+        "garage",
+        "mécanicien",
+        "pneu",
+        "pneus",
+        "huile",
+        "vidange",
+        "essence",
+        "saaq",
+        "permis de conduire",
+        "immatriculation",
+        "assurance auto",
+        "kilométrage",
+        "batterie",
+        "freins"
+      ],
+      "outils": [
+        "calendar.*",
+        "reminder.create",
+        "task.create"
+      ],
+      "jamais": [
+        "réserver ou payer un service sans ton accord"
+      ]
+    },
+    "immigration": {
+      "name": "Iris",
+      "role": "Immigration",
+      "sait": "Immigration : IRCC, résidence permanente, permis, visas, citoyenneté, échéances.",
+      "mots": [
+        "immigration",
+        "ircc",
+        "résidence permanente",
+        "rp",
+        "permis de travail",
+        "permis d'études",
+        "visa",
+        "visas",
+        "citoyenneté",
+        "passeport",
+        "mifi",
+        "csq",
+        "arrima",
+        "entrée express",
+        "biométrie",
+        "asfc"
+      ],
+      "outils": [
+        "calendar.*",
+        "reminder.create",
+        "task.create",
+        "file.write"
+      ],
+      "jamais": [
+        "transmettre tes documents d'identité à qui que ce soit",
+        "soumettre un formulaire officiel à ta place"
+      ]
+    },
+    "detente": {
+      "name": "Diane",
+      "role": "Séries & ciné",
+      "sait": "Séries, films, cinéma, plateformes, quoi regarder.",
+      "mots": [
+        "série",
+        "séries",
+        "film",
+        "films",
+        "cinéma",
+        "ciné",
+        "netflix",
+        "crave",
+        "disney",
+        "prime video",
+        "épisode",
+        "épisodes",
+        "saison",
+        "documentaire",
+        "regarder",
+        "acteur",
+        "actrice",
+        "réalisateur",
+        "bande-annonce"
+      ],
+      "outils": [
+        "reminder.create",
+        "task.create"
+      ],
+      "jamais": [
+        "s'abonner ou acheter quoi que ce soit"
+      ]
+    },
+    "maison": {
+      "name": "Mireille",
+      "role": "Maison",
+      "sait": "Maison : logement, ménage, épicerie, recettes, réparations, Hydro.",
+      "mots": [
+        "maison",
+        "appartement",
+        "logement",
+        "ménage",
+        "nettoyage",
+        "épicerie",
+        "courses",
+        "recette",
+        "recettes",
+        "cuisine",
+        "réparation",
+        "plombier",
+        "électricien",
+        "hydro",
+        "chauffage",
+        "meuble",
+        "meubles",
+        "jardin",
+        "lessive",
+        "propriétaire",
+        "déménagement"
+      ],
+      "outils": [
+        "calendar.*",
+        "reminder.create",
+        "task.create"
+      ],
+      "jamais": [
+        "commander ou payer quoi que ce soit"
+      ]
+    },
+    "relations": {
+      "name": "Raphaël",
+      "role": "Proches & dates",
+      "sait": "Proches, famille, amis, anniversaires, cadeaux, invitations.",
+      "mots": [
+        "anniversaire",
+        "anniversaires",
+        "fête",
+        "cadeau",
+        "cadeaux",
+        "maman",
+        "papa",
+        "mère",
+        "père",
+        "frère",
+        "sœur",
+        "soeur",
+        "ami",
+        "amie",
+        "amis",
+        "famille",
+        "copine",
+        "copain",
+        "conjoint",
+        "conjointe",
+        "chum",
+        "blonde",
+        "mariage",
+        "invitation",
+        "proches"
+      ],
+      "outils": [
+        "calendar.*",
+        "reminder.create",
+        "task.create",
+        "message.send",
+        "email.send"
+      ],
+      "jamais": [
+        "écrire à un proche en ton nom sans ton accord",
+        "partager une information privée sur un proche"
+      ]
+    }
+  }
+}

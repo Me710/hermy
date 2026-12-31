@@ -1,0 +1,25 @@
+From 6af1028677c672a8bd1c4d3961defde9ffe9100d Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:47:57 -0500
+Subject: [PATCH 01/15] P01 chat mobile: largeur de main
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ static/styles-v2.css | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/static/styles-v2.css b/static/styles-v2.css
+index 18e8ea0..a8105fe 100644
+--- a/static/styles-v2.css
++++ b/static/styles-v2.css
+@@ -143,6 +143,9 @@ body.in-chat main {
+   min-height: 0;
+   overflow: hidden;
+   padding: 0 16px;
++  /* body est en flex colonne : avec margin:auto, main se réduirait à sa largeur
++     min-content (le bandeau de 8 agents, ~596 px) et déborderait à 400 px. */
++  width: 100%;
+ }
+ .chat-thread {
+   flex: 1 1 0;

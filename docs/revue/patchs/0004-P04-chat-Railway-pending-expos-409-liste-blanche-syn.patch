@@ -1,0 +1,106 @@
+From 5510ac4c48e2b8aaf905f261ead3fa9b7549cc89 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:49:17 -0500
+Subject: [PATCH 04/15] =?UTF-8?q?P04=20chat=20Railway:=20pending=20expos?=
+ =?UTF-8?q?=C3=A9,=20409,=20liste=20blanche;=20sync=20sans=20double=20ex?=
+ =?UTF-8?q?=C3=A9cution?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ deploy/railway/app/server.js | 17 +++++++++++++----
+ sync.py                      | 30 ++++++++++++++++++++----------
+ 2 files changed, 33 insertions(+), 14 deletions(-)
+
+diff --git a/deploy/railway/app/server.js b/deploy/railway/app/server.js
+index e2d1caa..ff3ee25 100644
+--- a/deploy/railway/app/server.js
++++ b/deploy/railway/app/server.js
+@@ -301,10 +301,17 @@ const server = http.createServer(async (req, res) => {
+       const payload = await body(req);
+       const text = String(payload.text || "").trim();
+       const agent = String(payload.agent || "").trim();
+-      if (!agent || !text) return send(res, 400, { error: "agent ou message manquant" });
+-      if (text.length > 4000) return send(res, 400, { error: "message trop long" });
++      if (!agent || !text) return send(res, 400, { error: "Agent ou message manquant." });
++      if (text.length > 4000) return send(res, 400, { error: "Message trop long (4000 caractères max)." });
++      // L'identifiant part jusqu'au Mac (hermes -p <agent>) : liste blanche = agents de l'instantané.
++      const known = ((readJson(SNAPSHOT, null) || {}).agents || []).map((a) => a.id);
++      if (known.length && !known.includes(agent)) return send(res, 400, { error: "Agent inconnu." });
+ 
+       const chat = getChat();
++      // Même contrat que server.py : un échange à la fois par agent.
++      if (chat.items.some((i) => i.agent === agent && i.role === "agent" && i.status === "queued")) {
++        return send(res, 409, { error: "Cet agent est déjà en train de répondre." });
++      }
+       const now = new Date().toISOString();
+       const userMsg = { id: chat.next++, agent, role: "user", text, ts: now, status: "done", error: null };
+       const agentMsg = { id: chat.next++, agent, role: "agent", text: "", prompt: text, ts: now, status: "queued", error: null };
+@@ -374,7 +381,9 @@ const server = http.createServer(async (req, res) => {
+         const mine = chat.items.filter((i) => i.agent === agent);
+         return send(res, 200, {
+           agent,
+-          messages: mine.filter((i) => i.id > after && i.status !== "queued").map((i) => {
++          // « queued » est exposé comme « pending » (contrat de server.py) : le client
++          // s'y arrête et n'avance jamais son curseur au-delà d'une réponse attendue.
++          messages: mine.filter((i) => i.id > after).map((i) => {
+             const d = new Date(i.ts);
+             const p2 = (n) => String(n).padStart(2, "0");
+             return {
+@@ -385,7 +394,7 @@ const server = http.createServer(async (req, res) => {
+               ts: i.ts,
+               time: `${p2(d.getHours())}:${p2(d.getMinutes())}`,
+               date: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`,
+-              status: i.status,
++              status: i.status === "queued" ? "pending" : i.status,
+               error: i.error,
+             };
+           }),
+diff --git a/sync.py b/sync.py
+index 2ff3dbb..2e58fd7 100644
+--- a/sync.py
++++ b/sync.py
+@@ -127,20 +127,30 @@ def push_snapshot() -> dict:
+     return res
+ 
+ 
++# Réponses calculées mais pas encore accusées par l'hôte : si /sync/reply échoue,
++# on renvoie la même réponse au cycle suivant au lieu de relancer l'agent (effets de bord).
++_UNSENT: dict[int, dict] = {}
++
++
+ def drain_queue() -> int:
+     data = call("/sync/pending")
+     pending = data.get("messages") or []
+     for msg in pending:
+-        agent = msg.get("agent", "")
+-        prompt = msg.get("text", "")
+-        print(f"→ {agent}: {prompt[:60]}")
+-        status, text, err = server.run_agent_once(agent, prompt)
+-        call(
+-            "/sync/reply",
+-            {"id": msg["id"], "text": text, "status": status, "error": err},
+-            timeout=90,
+-        )
+-        print(f"← {agent}: {status} ({len(text)} car.)")
++        mid = msg["id"]
++        reply = _UNSENT.get(mid)
++        if reply is None:
++            agent = msg.get("agent", "")
++            prompt = msg.get("text", "")
++            if agent not in server.AGENT_BY_ID:  # jamais d'argument arbitraire vers « hermes -p »
++                reply = {"id": mid, "text": "", "status": "error", "error": "Agent inconnu."}
++            else:
++                print(f"→ {agent}: {prompt[:60]}")
++                status, text, err = server.run_agent_once(agent, prompt)
++                reply = {"id": mid, "text": text, "status": status, "error": err}
++                print(f"← {agent}: {status} ({len(text)} car.)")
++            _UNSENT[mid] = reply
++        call("/sync/reply", reply, timeout=90)
++        _UNSENT.pop(mid, None)
+     return len(pending)
+ 
+ 

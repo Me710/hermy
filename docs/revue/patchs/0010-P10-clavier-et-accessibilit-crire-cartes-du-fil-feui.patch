@@ -1,0 +1,202 @@
+From e6a351014310a46132d68df19bd30d7673b012a4 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:53:00 -0500
+Subject: [PATCH 10/15] =?UTF-8?q?P10=20clavier=20et=20accessibilit=C3=A9:?=
+ =?UTF-8?q?=20=C3=A9crire,=20cartes=20du=20fil,=20feuille,=20aria-current,?=
+ =?UTF-8?q?=20ordre,=20contrastes?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ static/app.js        | 36 ++++++++++++++++++++++++++++++++++--
+ static/index.html    | 10 +++++-----
+ static/styles-v2.css |  4 ++--
+ static/styles.css    |  8 +++++---
+ 4 files changed, 46 insertions(+), 12 deletions(-)
+
+diff --git a/static/app.js b/static/app.js
+index 8550b08..2c6deff 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -343,6 +343,13 @@ function renderFeedItem(item, idx = 0) {
+       <div class="text">${esc(item.text)}</div>
+       ${item.text.length > 220 ? '<div class="more">Lire la suite</div>' : ""}
+     </div>`;
++  node.tabIndex = 0;
++  node.addEventListener("keydown", (e) => {
++    if (e.target === node && (e.key === "Enter" || e.key === " ")) {
++      e.preventDefault();
++      node.click();
++    }
++  });
+   node.onclick = () => {
+     if (!node.classList.contains("open") && item.text.length > 220) {
+       node.classList.add("open");
+@@ -599,6 +606,7 @@ async function loadAgents() {
+           location.hash = "#/chat";
+         };
+         card.addEventListener("keydown", (e) => {
++          if (e.target !== card) return; // Entrée sur le bouton « écrire » : laisser le bouton agir
+           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.click(); }
+         });
+         card.onclick = () => {
+@@ -624,6 +632,7 @@ async function openSheet(item) {
+   body.replaceChildren(el("div", "skeleton"));
+   $("#backdrop").classList.add("show");
+   sheet.classList.add("show");
++  setSheetOpen(true);
+ 
+   try {
+     const data = await api(`/api/session?agent=${encodeURIComponent(item.agent)}&session=${encodeURIComponent(item.session)}`);
+@@ -643,9 +652,23 @@ async function openSheet(item) {
+   }
+ }
+ 
++function setSheetOpen(open) {
++  // Feuille fermée : hors tabulation. Ouverte : le reste de la page est inerte.
++  if (open && !state.sheetReturn) state.sheetReturn = document.activeElement;
++  $("#sheet").inert = !open;
++  for (const n of [$("#view"), $(".tabbar"), $("#topbar")]) if (n) n.inert = open;
++  if (open) $("#sheet-close").focus();
++  else {
++    state.sheetReturn?.focus?.();
++    state.sheetReturn = null;
++  }
++}
++
+ function closeSheet() {
++  if (!$("#sheet").classList.contains("show")) return;
+   $("#backdrop").classList.remove("show");
+   $("#sheet").classList.remove("show");
++  setSheetOpen(false);
+ }
+ 
+ /* ------------------------------------------------------------------ chat */
+@@ -885,6 +908,15 @@ function syncChromeHeights() {
+ }
+ window.addEventListener("resize", syncChromeHeights);
+ 
++function markTab(tab) {
++  document.querySelectorAll(".tab").forEach((t) => {
++    const on = t.dataset.tab === tab;
++    t.classList.toggle("active", on);
++    if (on) t.setAttribute("aria-current", "page");
++    else t.removeAttribute("aria-current");
++  });
++}
++
+ function currentTab() {
+   const hash = (location.hash || "#/today").replace(/^#\/?/, "");
+   return routes[hash] ? hash : "today";
+@@ -914,7 +946,7 @@ async function boot() {
+     /* réseau : on laisse les vues afficher leur état */
+   }
+ 
+-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
++  markTab(tab);
+ 
+   if (state.feedState === "idle") loadFeed(); // précharge le journal (compteurs, filtres)
+ 
+@@ -923,7 +955,7 @@ async function boot() {
+ 
+ async function load() {
+   const tab = currentTab();
+-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
++  markTab(tab);
+   document.body.classList.toggle("in-chat", tab === "chat");
+   if (tab === "chat") syncChromeHeights();
+   await routes[tab]();
+diff --git a/static/index.html b/static/index.html
+index fa3a9bc..7de44b5 100644
+--- a/static/index.html
++++ b/static/index.html
+@@ -27,10 +27,6 @@
+   </div>
+ </header>
+ 
+-<main id="view" aria-live="polite">
+-  <div class="skeleton"></div>
+-</main>
+-
+ <nav class="tabbar" aria-label="Navigation principale">
+   <div class="rail-brand" aria-hidden="true"><span class="dot"></span> Hermy</div>
+   <button class="tab" data-tab="today">
+@@ -55,8 +51,12 @@
+   </button>
+ </nav>
+ 
++<main id="view" aria-live="polite">
++  <div class="skeleton"></div>
++</main>
++
+ <div class="backdrop" id="backdrop"></div>
+-<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Conversation">
++<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Conversation" inert>
+   <div class="sheet-head">
+     <div>
+       <div class="t" id="sheet-title">Conversation</div>
+diff --git a/static/styles-v2.css b/static/styles-v2.css
+index a8105fe..6594975 100644
+--- a/static/styles-v2.css
++++ b/static/styles-v2.css
+@@ -185,7 +185,7 @@ body.in-chat main {
+   margin-top: 3px;
+   padding: 0 3px;
+   font-size: 10px;
+-  color: #6f6661;
++  color: var(--faint);
+   font-variant-numeric: tabular-nums;
+ }
+ .msg.me { justify-content: flex-end; }
+@@ -231,7 +231,7 @@ body.in-chat main {
+   transition: border-color 0.2s;
+ }
+ .composer input:focus { border-color: rgba(249, 115, 22, 0.55); }
+-.composer input::placeholder { color: #7d736c; }
++.composer input::placeholder { color: var(--faint); }
+ .composer .send {
+   width: 44px;
+   height: 44px;
+diff --git a/static/styles.css b/static/styles.css
+index 5ff9728..97d98d1 100644
+--- a/static/styles.css
++++ b/static/styles.css
+@@ -6,6 +6,7 @@
+   --line: #2c2724;
+   --text: #fafaf9;
+   --muted: #a29a94;
++  --faint: #8a807a; /* 4,5:1 sur les cartes : horodatages, onglets inactifs, jours hors mois */
+   --orange: #f97316;
+   --orange-soft: rgba(249, 115, 22, 0.14);
+   --radius: 18px;
+@@ -409,7 +410,7 @@ main {
+   transition: background 0.18s, border-color 0.18s;
+ }
+ .day-cell:hover { background: #221d1a; }
+-.day-cell.out { color: #5c5450; }
++.day-cell.out { color: var(--faint); }
+ .day-cell.today { border-color: var(--orange); color: var(--orange); font-weight: 650; }
+ .day-cell.selected { background: var(--orange); color: var(--ink); font-weight: 650; }
+ .day-cell .dots { display: flex; gap: 3px; height: 5px; }
+@@ -441,7 +442,8 @@ main {
+   font-size: 14px;
+   color: var(--text);
+ }
+-.search input::placeholder { color: #6f6661; }
++.search input::placeholder { color: var(--faint); }
++.search:focus-within { border-color: rgba(249, 115, 22, 0.55); }
+ .search svg { width: 15px; height: 15px; flex: none; }
+ 
+ .chips {
+@@ -568,7 +570,7 @@ main {
+   padding: 6px 2px;
+   border: 0;
+   background: none;
+-  color: #7d736c;
++  color: var(--faint);
+   font-size: 10.5px;
+   letter-spacing: 0.02em;
+   cursor: pointer;

@@ -1,0 +1,94 @@
+From 40ed807c6d9f061213671ca5d3abde026229286c Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:53:31 -0500
+Subject: [PATCH 11/15] =?UTF-8?q?P11=20Lire=20la=20suite=20selon=20la=20tr?=
+ =?UTF-8?q?oncature=20r=C3=A9elle?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ static/app.js | 32 ++++++++++++++++++++++++++++----
+ 1 file changed, 28 insertions(+), 4 deletions(-)
+
+diff --git a/static/app.js b/static/app.js
+index 2c6deff..3d8079e 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -276,6 +276,7 @@ async function loadDay(dayISO) {
+       more.onclick = () => { location.hash = "#/journal"; };
+       feedBox.appendChild(more);
+     }
++    markClamped(feedBox);
+     if (!items.length) feedBox.replaceChildren(el("div", "empty", "Rien de neuf de la part des agents."));
+     $("#msg-count").textContent = items.length ? `${items.length} message${items.length > 1 ? "s" : ""}` : "";
+ 
+@@ -341,7 +342,7 @@ function renderFeedItem(item, idx = 0) {
+         <span class="chev" aria-hidden="true">›</span>
+       </div>
+       <div class="text">${esc(item.text)}</div>
+-      ${item.text.length > 220 ? '<div class="more">Lire la suite</div>' : ""}
++      <div class="more" hidden>Lire la suite</div>
+     </div>`;
+   node.tabIndex = 0;
+   node.addEventListener("keydown", (e) => {
+@@ -351,9 +352,10 @@ function renderFeedItem(item, idx = 0) {
+     }
+   });
+   node.onclick = () => {
+-    if (!node.classList.contains("open") && item.text.length > 220) {
++    const more = node.querySelector(".more");
++    if (!node.classList.contains("open") && !more.hidden) {
+       node.classList.add("open");
+-      node.querySelector(".more").textContent = "Voir la conversation";
++      more.textContent = "Voir la conversation";
+       return;
+     }
+     openSheet(item);
+@@ -361,6 +363,22 @@ function renderFeedItem(item, idx = 0) {
+   return node;
+ }
+ 
++// « Lire la suite » seulement si le texte est réellement coupé par le line-clamp.
++// Lectures groupées puis écritures groupées : une seule mise en page, même pour 400 cartes.
++function markClamped(root) {
++  if (!root) return;
++  requestAnimationFrame(() => {
++    const items = [...root.querySelectorAll(".feed-item:not(.open)")];
++    const cut = items.map((n) => {
++      const t = n.querySelector(".text");
++      return t.scrollHeight > t.clientHeight + 1;
++    });
++    items.forEach((n, i) => {
++      n.querySelector(".more").hidden = !cut[i];
++    });
++  });
++}
++
+ function viewAgenda() {
+   const wrap = el("div", "view-enter");
+   // Pas de hero ici : sur iPhone il repoussait la liste du jour sous la ligne de flottaison.
+@@ -562,6 +580,7 @@ function renderJournal(override) {
+       `Les ${state.feed.length} messages les plus récents sur ${state.feedTotal}. La recherche couvre tout l’historique.`));
+   }
+   box.replaceChildren(...nodes);
++  markClamped(box);
+ }
+ 
+ function viewAgents() {
+@@ -906,7 +925,12 @@ function syncChromeHeights() {
+   if (tb) document.documentElement.style.setProperty("--topbar-h", `${tb.offsetHeight}px`);
+   syncChatChrome();
+ }
+-window.addEventListener("resize", syncChromeHeights);
++let resizeT;
++window.addEventListener("resize", () => {
++  syncChromeHeights();
++  clearTimeout(resizeT);
++  resizeT = setTimeout(() => markClamped($("#view")), 150);
++});
+ 
+ function markTab(tab) {
+   document.querySelectorAll(".tab").forEach((t) => {

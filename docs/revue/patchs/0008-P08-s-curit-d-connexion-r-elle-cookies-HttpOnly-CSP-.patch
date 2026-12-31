@@ -1,0 +1,185 @@
+From d4b9ae7ac7c432e625b3ed3978c37af34d8e9e71 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:52:15 -0500
+Subject: [PATCH 08/15] =?UTF-8?q?P08=20s=C3=A9curit=C3=A9:=20d=C3=A9connex?=
+ =?UTF-8?q?ion=20r=C3=A9elle,=20cookies=20HttpOnly,=20CSP=20et=20en-t?=
+ =?UTF-8?q?=C3=AAtes,=20onerror=20d=C3=A9l=C3=A9gu=C3=A9?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ deploy/railway/app/server.js | 37 +++++++++++++++++++++++++++++++++---
+ server.py                    | 11 +++++++++++
+ static/app.js                | 18 ++++++++++++++----
+ 3 files changed, 59 insertions(+), 7 deletions(-)
+
+diff --git a/deploy/railway/app/server.js b/deploy/railway/app/server.js
+index 7e76c8f..8e822ed 100644
+--- a/deploy/railway/app/server.js
++++ b/deploy/railway/app/server.js
+@@ -102,6 +102,30 @@ function writeJson(file, data) {
+   fs.renameSync(tmp, file);
+ }
+ 
++// En-têtes de sécurité sur toutes les réponses. reCAPTCHA reste autorisé (écran d'accès).
++// style-src garde 'unsafe-inline' : quelques attributs style= subsistent dans le gabarit.
++const SECURITY_HEADERS = {
++  "Content-Security-Policy": [
++    "default-src 'self'",
++    "script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
++    "frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/",
++    "style-src 'self' 'unsafe-inline'",
++    "img-src 'self' data:",
++    "connect-src 'self'",
++    "object-src 'none'",
++    "base-uri 'none'",
++    "form-action 'self'",
++    "frame-ancestors 'none'",
++  ].join("; "),
++  "X-Content-Type-Options": "nosniff",
++  "Referrer-Policy": "no-referrer",
++  "Strict-Transport-Security": "max-age=31536000",
++  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
++};
++
++// Le cookie porte le jeton brut : jamais lisible en JS, jamais en clair sur le réseau.
++const TOKEN_COOKIE = `hermy_token=${APP_TOKEN}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure`;
++
+ function send(res, status, body, headers = {}) {
+   const isBuffer = Buffer.isBuffer(body);
+   const payload = isBuffer ? body : Buffer.from(typeof body === "string" ? body : JSON.stringify(body));
+@@ -109,6 +133,7 @@ function send(res, status, body, headers = {}) {
+     "Content-Type": isBuffer ? "application/octet-stream" : "application/json; charset=utf-8",
+     "Content-Length": payload.length,
+     "Cache-Control": "no-store",
++    ...SECURITY_HEADERS,
+     ...headers,
+   });
+   res.end(payload);
+@@ -300,7 +325,13 @@ const server = http.createServer(async (req, res) => {
+     }
+ 
+     if (p === "/auth/logout" && req.method === "POST") {
+-      return send(res, 200, { ok: true }, { "Set-Cookie": "hermy_session=; Path=/; Max-Age=0" });
++      // Efface AUSSI hermy_token (posé par le lien ?token=) : sinon le rechargement reconnecte.
++      return send(res, 200, { ok: true }, {
++        "Set-Cookie": [
++          "hermy_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
++          "hermy_token=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
++        ],
++      });
+     }
+ 
+     // ---------------------------------------------------------------- chat entrant (avant les GET /api/)
+@@ -328,7 +359,7 @@ const server = http.createServer(async (req, res) => {
+ 
+       const headers = {};
+       if (APP_TOKEN && url.searchParams.get("token") === APP_TOKEN)
+-        headers["Set-Cookie"] = `hermy_token=${APP_TOKEN}; Path=/; Max-Age=31536000; SameSite=Lax`;
++        headers["Set-Cookie"] = TOKEN_COOKIE;
+       return send(res, 200, { ok: true, id: agentMsg.id, agent }, headers);
+     }
+ 
+@@ -435,7 +466,7 @@ const server = http.createServer(async (req, res) => {
+         "Cache-Control": path.basename(target) === "index.html" ? "no-cache" : "public, max-age=300",
+       };
+       if (APP_TOKEN && url.searchParams.get("token") === APP_TOKEN) {
+-        headers["Set-Cookie"] = `hermy_token=${APP_TOKEN}; Path=/; Max-Age=31536000; SameSite=Lax`;
++        headers["Set-Cookie"] = TOKEN_COOKIE;
+       }
+       return send(res, 200, data, headers);
+     }
+diff --git a/server.py b/server.py
+index b3e3b17..1c86112 100644
+--- a/server.py
++++ b/server.py
+@@ -491,6 +491,7 @@ class Handler(BaseHTTPRequestHandler):
+         self.send_header("Content-Type", "application/json; charset=utf-8")
+         self.send_header("Content-Length", str(len(body)))
+         self.send_header("Cache-Control", "no-store")
++        self._security_headers()
+         if getattr(self, "_set_cookie", False):
+             self.send_header("Set-Cookie", f"hermy_token={TOKEN}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly")
+         self.end_headers()
+@@ -516,11 +517,21 @@ class Handler(BaseHTTPRequestHandler):
+         self.send_header("Content-Type", mime)
+         self.send_header("Content-Length", str(len(data)))
+         self.send_header("Cache-Control", cache)
++        self._security_headers()
+         if getattr(self, "_set_cookie", False):
+             self.send_header("Set-Cookie", f"hermy_token={TOKEN}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly")
+         self.end_headers()
+         self.wfile.write(data)
+ 
++    def _security_headers(self) -> None:
++        self.send_header(
++            "Content-Security-Policy",
++            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
++            "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
++        )
++        self.send_header("X-Content-Type-Options", "nosniff")
++        self.send_header("Referrer-Policy", "no-referrer")
++
+     def _host(self) -> str:
+         return (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+ 
+diff --git a/static/app.js b/static/app.js
+index c4eb33b..8550b08 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -149,7 +149,7 @@ function initialsOf(name) {
+ }
+ 
+ function avatarHTML(id, initials, cls = "") {
+-  return `<span class="avatar ${cls}"><span class="ini">${esc(initials || initialsOf(id))}</span><img src="/avatars/${id}.jpg" alt="" loading="lazy" onerror="this.remove()"></span>`;
++  return `<span class="avatar ${esc(cls)}"><span class="ini">${esc(initials || initialsOf(id))}</span><img src="/avatars/${esc(id)}.jpg" alt="" loading="lazy"></span>`;
+ }
+ 
+ function relDay(dateStr) {
+@@ -303,7 +303,7 @@ function renderEvent(ev) {
+     <div class="body">
+       <h3>${esc(ev.title || "(sans titre)")}</h3>
+       ${meta.length ? `<div class="meta">${meta.join("")}</div>` : ""}
+-      ${ev.teams ? `<a class="teams" href="${esc(ev.teams)}" target="_blank" rel="noopener">
++      ${/^https:\/\//i.test(ev.teams || "") ? `<a class="teams" href="${esc(ev.teams)}" target="_blank" rel="noopener">
+         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 10l4.5-2.6v9.2L15 14"/><rect x="3" y="7" width="12" height="10" rx="2.5"/></svg>
+         Rejoindre Teams</a>` : ""}
+     </div>`;
+@@ -712,7 +712,7 @@ function renderChatMsg(m) {
+   if (m.role === "user") {
+     row.innerHTML = col;
+   } else {
+-    row.innerHTML = `<img class="msg-av" src="/avatars/${m.agent}.jpg" alt="" onerror="this.remove()">${col}`;
++    row.innerHTML = `<img class="msg-av" src="/avatars/${esc(m.agent)}.jpg" alt="">${col}`;
+   }
+   return row;
+ }
+@@ -729,7 +729,7 @@ function renderTyping() {
+   const away = syncAge() > 600; // le Mac ne pousse plus : la réponse attendra son réveil
+   const row = el("div", "msg them typing");
+   row.id = "typing";
+-  row.innerHTML = `<img class="msg-av" src="/avatars/${state.chatAgent}.jpg" alt="" onerror="this.remove()">
++  row.innerHTML = `<img class="msg-av" src="/avatars/${esc(state.chatAgent)}.jpg" alt="">
+     <div class="msg-col"><div class="bubble"><span class="dots3"><i></i><i></i><i></i></span><span class="typing-label">${away ? `En attente du Mac — ${esc(meta.name)} répondra à son réveil` : `${esc(meta.name)} écrit…`}</span></div></div>`;
+   return row;
+ }
+@@ -1174,6 +1174,16 @@ window.showGate = authGate;
+ 
+ /* ------------------------------------------------------------------ événements globaux */
+ 
++// Avatar introuvable : on retire l'image, les initiales restent visibles.
++// Écouteur délégué (phase de capture) au lieu de onerror="" : compatible avec la CSP.
++document.addEventListener(
++  "error",
++  (e) => {
++    if (e.target instanceof HTMLImageElement && e.target.closest(".avatar, .msg")) e.target.remove();
++  },
++  true
++);
++
+ document.querySelectorAll(".tab").forEach((btn) => {
+   btn.onclick = () => {
+     const tab = btn.dataset.tab;

@@ -1,0 +1,13 @@
+{
+  "name": "hermy-companion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hermy — agenda unifie et journal des agents (jumeau heberge)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

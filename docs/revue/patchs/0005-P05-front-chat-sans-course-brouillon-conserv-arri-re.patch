@@ -1,0 +1,296 @@
+From 1651cc87bbf27c7a487e991e0b384ce2ee6cbef8 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:50:29 -0500
+Subject: [PATCH 05/15] =?UTF-8?q?P05=20front:=20chat=20sans=20course,=20br?=
+ =?UTF-8?q?ouillon=20conserv=C3=A9,=20arri=C3=A8re-plan,=20journal=20recha?=
+ =?UTF-8?q?rg=C3=A9=20et=20recherche=20compl=C3=A8te?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ static/app.js     | 150 ++++++++++++++++++++++++++++++++++++----------
+ static/styles.css |   1 +
+ 2 files changed, 121 insertions(+), 30 deletions(-)
+
+diff --git a/static/app.js b/static/app.js
+index eee0bf4..ae0c462 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -132,6 +132,12 @@ const state = {
+   })(),
+   chatLastId: 0,
+   chatTimer: null,
++  chatGen: 0, // incrémenté à chaque remise à zéro : invalide les réponses en vol
++  chatInflight: false,
++  chatAgain: false,
++  feedState: "idle", // idle | loading | ok | error
++  feedTotal: 0,
++  hiddenAt: 0,
+ };
+ 
+ /* ------------------------------------------------------------------ utilitaires */
+@@ -184,9 +190,27 @@ async function getAgenda(startISO, days) {
+ 
+ function refreshBust() {
+   state.cache.clear();
++  loadFeed();
+   return load();
+ }
+ 
++async function loadFeed() {
++  state.feedState = "loading";
++  try {
++    const [f, a] = await Promise.all([api("/api/journal?limit=400"), api("/api/agents")]);
++    state.feed = f.items || [];
++    state.feedTotal = f.total || state.feed.length;
++    state.agents = a.agents || [];
++    state.feedState = "ok";
++  } catch {
++    state.feedState = state.feed.length ? "ok" : "error";
++  }
++  if ($("#journal-list")) {
++    state.renderChips?.();
++    renderJournal();
++  }
++}
++
+ /* ------------------------------------------------------------------ vues */
+ 
+ function viewToday() {
+@@ -465,13 +489,42 @@ function viewJournal() {
+   return renderJournal();
+ }
+ 
+-function renderJournal() {
++const haystack = (i) =>
++  `${i.text} ${i.title || ""} ${i.date} ${fmtShort.format(parseISO(i.date))}`.toLowerCase();
++
++let searchSeq = 0;
++async function searchServer(q, local) {
++  // Le client n'a que les 400 plus récents : on complète avec l'historique côté serveur.
++  const seq = ++searchSeq;
++  try {
++    const params = new URLSearchParams({ q, limit: "200" });
++    if (state.filter !== "all") params.set("agent", state.filter);
++    const data = await api(`/api/journal?${params}`);
++    if (seq !== searchSeq || state.q.trim().toLowerCase() !== q) return;
++    const seen = new Set(local.map((i) => `${i.agent}|${i.ts}`));
++    const merged = local.concat((data.items || []).filter((i) => !seen.has(`${i.agent}|${i.ts}`)));
++    merged.sort((a, b) => (a.ts < b.ts ? 1 : -1));
++    renderJournal(merged);
++  } catch {}
++}
++
++function renderJournal(override) {
+   const box = $("#journal-list");
+   if (!box) return;
+   const q = state.q.trim().toLowerCase();
+-  let items = state.feed || [];
+-  if (state.filter !== "all") items = items.filter((i) => i.agent === state.filter);
+-  if (q) items = items.filter((i) => i.text.toLowerCase().includes(q) || (i.title || "").toLowerCase().includes(q));
++  if (!state.feed.length && state.feedState !== "ok") {
++    box.replaceChildren(
++      state.feedState === "error" ? el("div", "empty", "Journal indisponible.") : el("div", "skeleton")
++    );
++    return;
++  }
++  const partial = state.feedTotal > state.feed.length;
++  let items = override || state.feed;
++  if (!override) {
++    if (state.filter !== "all") items = items.filter((i) => i.agent === state.filter);
++    if (q) items = items.filter((i) => haystack(i).includes(q));
++    if (q && partial) searchServer(q, items);
++  }
+ 
+   const groups = {};
+   for (const i of items) (groups[i.date] ||= []).push(i);
+@@ -489,8 +542,12 @@ function renderJournal() {
+       nodes.push(g);
+     });
+ 
++  if (!nodes.length) nodes.push(el("div", "empty", q ? "Aucun résultat." : "Aucun message pour ce filtre."));
++  if (partial && !q) {
++    nodes.push(el("div", "journal-note",
++      `Les ${state.feed.length} messages les plus récents sur ${state.feedTotal}. La recherche couvre tout l’historique.`));
++  }
+   box.replaceChildren(...nodes);
+-  if (!nodes.length) box.replaceChildren(el("div", "empty", q ? "Aucun résultat." : "Aucun message pour ce filtre."));
+ }
+ 
+ function viewAgents() {
+@@ -665,8 +722,19 @@ function renderTyping() {
+ async function loadChat(reset = false) {
+   const thread = $("#chat-thread");
+   if (!thread) return;
++  if (!reset && state.chatInflight) {
++    state.chatAgain = true; // relancé dès la fin du relevé en cours
++    return;
++  }
++  if (reset) state.chatGen++;
++  const gen = state.chatGen;
++  const agent = state.chatAgent;
++  state.chatInflight = true;
+   try {
+-    const data = await api(`/api/chat?agent=${state.chatAgent}&after=${reset ? 0 : state.chatLastId}`);
++    const data = await api(`/api/chat?agent=${encodeURIComponent(agent)}&after=${reset ? 0 : state.chatLastId}`);
++    // Réponse arrivée après un changement d'agent ou une remise à zéro : on l'ignore,
++    // sinon elle injecterait un autre fil et pousserait le curseur au-delà d'un « pending ».
++    if (gen !== state.chatGen || agent !== state.chatAgent) return;
+     const stick = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 140;
+     if (reset) thread.replaceChildren();
+     const msgs = data.messages || [];
+@@ -675,14 +743,17 @@ async function loadChat(reset = false) {
+     for (const m of msgs) {
+       if (m.status === "pending") break;
+       state.chatLastId = Math.max(state.chatLastId, m.id);
++      if (thread.querySelector(`[data-id="${Number(m.id)}"]`)) continue; // déjà affiché
+       rendered++;
++      let row;
+       if (m.status === "error") {
+-        const row = el("div", "msg them");
++        row = el("div", "msg them");
+         row.innerHTML = `<div class="bubble err">${esc(m.error || "Réponse impossible.")}</div>`;
+-        thread.appendChild(row);
+-        continue;
++      } else {
++        row = renderChatMsg(m);
+       }
+-      thread.appendChild(renderChatMsg(m));
++      row.dataset.id = m.id;
++      thread.appendChild(row);
+     }
+     if (data.busy && (reset || stick)) thread.appendChild(renderTyping());
+     if (thread.querySelector(".msg")) thread.querySelectorAll(".empty").forEach((n) => n.remove());
+@@ -691,7 +762,15 @@ async function loadChat(reset = false) {
+     }
+     if (reset || stick) thread.scrollTop = thread.scrollHeight;
+   } catch {
+-    if (reset) thread.replaceChildren(el("div", "empty", "Conversation indisponible."));
++    if (reset && gen === state.chatGen) thread.replaceChildren(el("div", "empty", "Conversation indisponible."));
++  } finally {
++    if (gen === state.chatGen) {
++      state.chatInflight = false;
++      if (state.chatAgain) {
++        state.chatAgain = false;
++        loadChat(false);
++      }
++    }
+   }
+ }
+ 
+@@ -713,17 +792,20 @@ async function sendChat() {
+       body: JSON.stringify({ agent: state.chatAgent, text }),
+     });
+     if (res.status === 401) {
++      input.value = text;
+       showGate("Jeton manquant ou invalide.");
+       return;
+     }
+     const data = await res.json().catch(() => ({}));
+     if (!res.ok) {
++      input.value = text; // 409, trop long… : le brouillon reste dans le champ
+       const thread = $("#chat-thread");
+       thread?.appendChild(el("div", "msg them", `<div class="bubble err">${esc(data.error || "Envoi impossible.")}</div>`));
+     } else {
+       await loadChat(false);
+     }
+   } catch {
++    input.value = text;
+     $("#chat-thread")?.appendChild(el("div", "msg them", `<div class="bubble err">Réseau indisponible.</div>`));
+   } finally {
+     btn.disabled = false;
+@@ -759,7 +841,9 @@ function viewChat() {
+     renderChatStrip();
+     loadChat(true);
+   });
+-  state.chatTimer = setInterval(() => loadChat(false), 2500);
++  state.chatTimer = setInterval(() => {
++    if (!document.hidden) loadChat(false);
++  }, 2500);
+   return Promise.resolve();
+ }
+ 
+@@ -786,9 +870,13 @@ function syncChromeHeights() {
+ }
+ window.addEventListener("resize", syncChromeHeights);
+ 
+-async function boot() {
++function currentTab() {
+   const hash = (location.hash || "#/today").replace(/^#\/?/, "");
+-  const tab = routes[hash] ? hash : "today";
++  return routes[hash] ? hash : "today";
++}
++
++async function boot() {
++  const tab = currentTab();
+   syncChromeHeights();
+   document.body.classList.toggle("in-chat", tab === "chat");
+ 
+@@ -808,26 +896,13 @@ async function boot() {
+ 
+   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+ 
+-  if (!state.feed.length) {
+-    // précharge le journal pour les compteurs et filtres
+-    Promise.all([api("/api/journal?limit=400").catch(() => ({ items: [] })), api("/api/agents").catch(() => ({ agents: [] }))]).then(
+-      ([f, a]) => {
+-        state.feed = f.items || [];
+-        state.agents = a.agents || [];
+-        if (tab === "journal") {
+-          state.renderChips?.();
+-          renderJournal();
+-        }
+-      }
+-    );
+-  }
++  if (state.feedState === "idle") loadFeed(); // précharge le journal (compteurs, filtres)
+ 
+   await routes[tab]();
+ }
+ 
+ async function load() {
+-  const hash = (location.hash || "#/today").replace(/^#\/?/, "");
+-  const tab = routes[hash] ? hash : "today";
++  const tab = currentTab();
+   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tab));
+   document.body.classList.toggle("in-chat", tab === "chat");
+   if (tab === "chat") syncChromeHeights();
+@@ -1097,7 +1172,22 @@ $("#refresh").onclick = async () => { await refreshBust(); };
+ window.addEventListener("hashchange", () => {
+   clearInterval(state.chatTimer);
+   window.scrollTo(0, 0);
+-  boot();
++  load();
++});
++
++// Retour dans la PWA : relève immédiate du chat, données rafraîchies après 2 min d'absence.
++document.addEventListener("visibilitychange", () => {
++  if (document.hidden) {
++    state.hiddenAt = Date.now();
++    return;
++  }
++  if ($("#chat-thread")) loadChat(false);
++  if (state.hiddenAt && Date.now() - state.hiddenAt > 120000) {
++    state.cache.clear();
++    loadFeed();
++    if (["today", "agents"].includes(currentTab())) load();
++  }
++  state.hiddenAt = 0;
+ });
+ window.addEventListener("scroll", () => {
+   $("#topbar").classList.toggle("scrolled", window.scrollY > 6);
+diff --git a/static/styles.css b/static/styles.css
+index c14a1ef..40795c6 100644
+--- a/static/styles.css
++++ b/static/styles.css
+@@ -486,6 +486,7 @@ main {
+   align-items: baseline;
+ }
+ .day-group > .label span { letter-spacing: 0; text-transform: none; font-size: 11px; opacity: 0.7; }
++.journal-note { margin: 18px 0 4px; text-align: center; font-size: 12px; color: var(--muted); }
+ 
+ /* ---------- agents ---------- */
+ .agent-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }

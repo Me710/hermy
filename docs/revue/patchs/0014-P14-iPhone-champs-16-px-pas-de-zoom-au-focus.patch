@@ -1,0 +1,30 @@
+From f660c622e5f26659c129eeeac12e0f89cc810a80 Mon Sep 17 00:00:00 2001
+From: Revue Claude <noreply@anthropic.com>
+Date: Fri, 20 Nov 2026 09:53:56 -0500
+Subject: [PATCH 14/15] =?UTF-8?q?P14=20iPhone:=20champs=20=C3=A0=2016=20px?=
+ =?UTF-8?q?=20(pas=20de=20zoom=20au=20focus)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_013PtMTmkLAHkaChguphHX7T
+---
+ static/styles-v2.css | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/static/styles-v2.css b/static/styles-v2.css
+index 5cacfda..4434b00 100644
+--- a/static/styles-v2.css
++++ b/static/styles-v2.css
+@@ -406,3 +406,10 @@ body.in-chat main {
+   background: var(--line);
+ }
+ #captcha-slot { margin-bottom: 12px; display: flex; justify-content: center; min-height: 0; }
++
++/* iOS zoome toute la page au focus d'un champ < 16 px, et la PWA reste zoomée. */
++@media (max-width: 899px) {
++  .composer textarea,
++  .search input,
++  #gate input { font-size: 16px; }
++}
