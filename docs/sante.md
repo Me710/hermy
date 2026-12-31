@@ -13,17 +13,17 @@ Onglet **Santé** de Hermy (`#/sante`, touche 7), sur le Mac comme sur le télé
 Une ligne, dans n'importe quel ordre. L'aperçu montre ce qui sera noté avant d'enregistrer.
 
 ```
-89.2 8500 7h30                      poids, pas, sommeil
-hier 88.9 9200 pas 6h45 push        la veille, avec une séance
-taille 96 · sans alcool · protéines ok
+72.4 8500 7h30                      poids, pas, sommeil
+hier 72.1 9200 pas 6h45 push        la veille, avec une séance
+taille 84 · sans alcool · protéines ok
 développé haltères 20 kg 3x10       une charge (exercice, kg, séries x répétitions)
 3 tractions
 planche 3 min                       la planche du jour (aussi « planche 180 s »)
 marche inclinée 30 min              cardio : minutes et séance cardio
-21/11 89.4                          corriger un autre jour
+21/11 72.6                          corriger un autre jour
 ```
 
-Séances : push (poussée), pull (tirage), legs (jambes), cardio. Une valeur hors limites (« 892 » kg) est refusée, jamais enregistrée.
+Séances : push (poussée), pull (tirage), legs (jambes), cardio. Une valeur hors limites (« 724 » kg) est refusée, jamais enregistrée.
 
 Dans ⌘K, une ligne qui n'est qu'un relevé est notée directement (« Noté pour Samuel ») ; une vraie question part aux agents comme d'habitude.
 
@@ -44,7 +44,7 @@ Détail de Progression :
 
 ## Données
 
-- Mac : `data/sante.json` (réglages, jours, charges). Départ : 89,65 kg le 22 novembre, objectif 80 kg, seuil de taille 94 cm, cible 90 cm. Les objectifs se changent dans l'onglet (bouton Objectifs).
+- Mac : `data/sante.json` (réglages, jours, charges). Le poids de départ, l'objectif et les repères de tour de taille se règlent dans l'onglet (bouton Objectifs).
 - Téléphone (Railway) : une saisie s'affiche tout de suite et attend que le Mac l'applique (toutes les 4 s), puis disparaît de la file. Le Mac fait foi.
 - Matériel par défaut : tapis de marche à la maison (4 % d'inclinaison, 3,8 mph au maximum) ; haltères ajustables, banc inclinable, barre de traction de porte et élastiques commandés.
 - Samuel : s'il écrit `sante-donnees.json` dans son dossier (`~/.hermes/profiles/sante/workspace/`, ou `HERMY_SANTE_FILE`), au format ci-dessous, ses jours complètent ceux de Hermy ; une valeur saisie dans Hermy l'emporte.
@@ -52,7 +52,7 @@ Détail de Progression :
 ```json
 {
   "days": {
-    "2026-11-23": { "kg": 89.2, "steps": 8500, "sleep": 7.5, "waist": 96, "alcohol": 0, "protein": true, "sessions": ["push"] }
+    "2026-11-23": { "kg": 72.4, "steps": 8500, "sleep": 7.5, "waist": 84, "alcohol": 0, "protein": true, "sessions": ["push"] }
   },
   "lifts": [
     { "id": "1", "date": "2026-11-23", "exercise": "Développé haltères", "sets": 3, "reps": 10, "kg": 20 }
