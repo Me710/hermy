@@ -2637,7 +2637,7 @@ document.addEventListener(
    sur Railway : la copie du Mac, plus les saisies en attente (déjà visibles ici).
    Tout est calculé à partir des relevés réels : aucun chiffre inventé, rien ne se perd. */
 
-const SANTE_DEFAULTS = { start_kg: 89.65, start_date: "2026-11-22", goal_kg: 80, height_cm: null, waist_threshold: 94, waist_goal: 90, steps_goal: 10000, sleep_goal: 7.5, sessions_goal: 3, plank_goal: 180, equipment: [] };
+const SANTE_DEFAULTS = { start_kg: 75, start_date: null, goal_kg: 70, height_cm: null, waist_threshold: 94, waist_goal: 85, steps_goal: 10000, sleep_goal: 7.5, sessions_goal: 3, plank_goal: 180, equipment: [] };
 const SANTE_SESSIONS = { push: "Push", pull: "Pull", legs: "Legs", cardio: "Cardio", autre: "Autre" };
 const SANTE_BOUNDS = { kg: [30, 300], steps: [0, 100000], sleep: [0, 16], waist: [40, 200], alcohol: [0, 30], plank: [0, 3600], cardio_min: [0, 600] };
 const SANTE_FILLERS = new Set("et puis j'ai jai fait faite fais séance seance séances seances de du des la le les un une ce cette matin soir ok à a en au avec pour ma mon mes ce-matin noter note".split(" "));
@@ -2662,7 +2662,7 @@ const mondayOf = (s) => {
 };
 const shortDate = (s) => parseISO(s).toLocaleDateString("fr-CA", { day: "numeric", month: "short" });
 
-// « 89.2 8500 7h30 push · taille 96 · développé 20 kg 3x10 · hier » → champs du jour + charges.
+// « 72.4 8500 7h30 push · taille 84 · développé 20 kg 3x10 · hier » → champs du jour + charges.
 function parseSante(raw, today = iso(new Date())) {
   const out = { date: today, set: {}, lifts: [], unknown: [] };
   let t = ` ${String(raw || "").toLowerCase().replace(/’/g, "'").replace(/(\d+)\s+virgule\s+(\d+)/g, "$1.$2").replace(/(\d),(\d)/g, "$1.$2").replace(/[;|·•]/g, " ")} `.replace(/([^\d\s])[,.](?=\s)/g, "$1 ");
@@ -2780,6 +2780,7 @@ function santeDoc() {
   const base = state.sante?.doc || { settings: {}, days: {}, lifts: [] };
   const doc = { settings: { ...SANTE_DEFAULTS, ...base.settings }, days: JSON.parse(JSON.stringify(base.days || {})), lifts: [...(base.lifts || [])], source: base.source, plan: base.plan };
   for (const p of state.sante?.pending || []) applySantePatch(doc, p);
+  doc.settings.start_date ||= Object.keys(doc.days).sort()[0] || iso(new Date());
   return doc;
 }
 
@@ -2888,7 +2889,7 @@ function santeModel(doc) {
   const lifts = [...doc.lifts].filter((l) => l.date <= today).sort((a, b) => (a.date < b.date ? -1 : 1));
   const firstLift = (test) => lifts.find(test)?.date || null;
   const milestones = [2.5, 5, 7.5, 10].map((k) => ({ label: `−${f1(k, k % 1 ? 1 : 0)} kg`, done: firstAvgBelow(S.start_kg - k), left: Math.max(0, k - lost) }));
-  const waistSteps = [92, 90, 88].map((cm) => ({ label: `Taille sous ${cm} cm`, done: waists.find((x) => x.cm < cm)?.d || null, left: lastWaist ? Math.max(0, lastWaist.cm - cm) : null }));
+  const waistSteps = [S.waist_goal + 2, S.waist_goal, S.waist_goal - 2].map((cm) => ({ label: `Taille sous ${cm} cm`, done: waists.find((x) => x.cm < cm)?.d || null, left: lastWaist ? Math.max(0, lastWaist.cm - cm) : null }));
   const streakSteps = [2, 4, 8, 12].map((n) => ({ label: `${n} semaines à ${S.sessions_goal} séances`, done: weekRunReached(n) }));
   const badges = [
     { label: `7 jours à ${fInt(S.steps_goal)} pas`, done: runReached((x) => x.steps >= S.steps_goal, 7) },
@@ -3165,7 +3166,7 @@ function viewSante(param) {
       <nav class="sa-tabs" aria-label="Santé">${Object.entries(SANTE_TABS).map(([k, l]) => `<a href="#/sante/${k}"${k === tab ? ' aria-current="page"' : ""}>${esc(l)}</a>`).join("")}</nav>
       <form class="sa-entry" id="sa-entry" autocomplete="off">
         <label class="sr-only" for="sa-input">Relevé du jour</label>
-        <input id="sa-input" type="text" enterkeyhint="done" placeholder="${isDesktop() ? "Relevé : 89.2 8500 7h30 · planche 3 min · pompes 3x12" : "Ex. : 89.2 8500 7h30"}" />
+        <input id="sa-input" type="text" enterkeyhint="done" placeholder="${isDesktop() ? "Relevé : 72.4 8500 7h30 · planche 3 min · pompes 3x12" : "Ex. : 72.4 8500 7h30"}" />
         <button class="ask-mic small" id="sa-mic" type="button" aria-label="Dicter le relevé" title="Dicter">${ICON.mic}</button>
         <button class="btn primary" type="submit" id="sa-save">Noter</button>
       </form>
@@ -3189,7 +3190,7 @@ function viewSante(param) {
     e.preventDefault();
     const p = parseSante(input.value);
     if (p.empty) {
-      $("#sa-preview").innerHTML = '<span class="sa-ignored">Rien de reconnu. Exemple : 89.2 8500 7h30</span>';
+      $("#sa-preview").innerHTML = '<span class="sa-ignored">Rien de reconnu. Exemple : 72.4 8500 7h30</span>';
       return;
     }
     $("#sa-save").disabled = true;
@@ -3346,7 +3347,7 @@ function renderSanteProgression(m, doc, kg0) {
         : { v: `${m.rate >= 0 ? "−" : "+"}${f1(Math.abs(m.rate), 2)} kg/sem`, s: "sous la cible, normal au début" };
   const waist = m.lastWaist
     ? { v: `${kg0(m.lastWaist.cm)} cm`, s: m.lastWaist.cm < S.waist_goal ? `sous la cible de ${S.waist_goal} cm` : m.lastWaist.cm < S.waist_threshold ? `cible ${S.waist_goal} cm` : `seuil ${S.waist_threshold} cm, cible ${S.waist_goal} cm` }
-    : { v: "à mesurer", s: "une fois par mois : « taille 96 »" };
+    : { v: "à mesurer", s: "une fois par mois : « taille 84 »" };
   const delta = m.avg != null ? S.start_kg - m.avg : null;
   const gd = goalDates(m);
   const where = $("#sa-where");
@@ -3364,7 +3365,7 @@ function renderSanteProgression(m, doc, kg0) {
         <div class="${rate.warn ? "warn" : ""}"><dt>Rythme</dt><dd>${esc(rate.v)}</dd><dd class="s">${esc(rate.s)}</dd></div>
         <div><dt>Tour de taille</dt><dd>${esc(waist.v)}</dd><dd class="s">${esc(waist.s)}</dd></div>
       </dl>
-      ${m.weights.length < 7 ? `<p class="sa-line">La moyenne se construit avec les jours. Note ton poids chaque matin, par exemple « 89.2 8500 7h30 ».</p>` : ""}
+      ${m.weights.length < 7 ? `<p class="sa-line">La moyenne se construit avec les jours. Note ton poids chaque matin, par exemple « 72.4 8500 7h30 ».</p>` : ""}
     </section>
     <section class="sa-card">
       <h3 class="sa-h">Poids et trajectoire</h3>
@@ -3521,7 +3522,7 @@ function openSanteGoals(trigger) {
   }, trigger);
 }
 
-// Barre ⌘K : « 89.2 8500 7h30 » est noté directement, sans passer par les agents.
+// Barre ⌘K : « 72.4 8500 7h30 » est noté directement, sans passer par les agents.
 const SANTE_START = /^\s*(?:\d|poids|pes[ée]e|pas\b|sommeil|dormi|taille|tour de taille|push|pull|legs|jambes|cardio|alcool|sans alcool|prot[ée]ines|hier|avant-hier)/i;
 async function maybeLogSante(text, spoken) {
   if (!SANTE_START.test(text)) return false;

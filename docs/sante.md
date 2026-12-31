@@ -38,7 +38,7 @@ Trois onglets : `#/sante/jour`, `#/sante/progression`, `#/sante/exercices`.
 Détail de Progression :
 
 - **Où j'en suis** : poids en moyenne sur 7 jours (jamais une seule pesée), chemin parcouru vers l'objectif, rythme réel (régression sur 3 semaines, 3 pesées sur au moins 7 jours) comparé à la cible saine de 0,5 à 1 % du poids par semaine, tour de taille face au seuil et à la cible, repère IMC présenté comme un repère. Courbe du poids, force (meilleure charge par exercice principal et tendance sur 8 semaines), derniers relevés.
-- **Habitudes et jalons** : séances de la semaine (Push, Pull, Legs) et série de semaines complètes, pas et sommeil en moyenne sur 7 jours, protéines en premier, jours sans alcool, jalons de poids (−2,5 à −10 kg, mesurés sur la moyenne), de tour de taille (92, 90, 88 cm), de régularité (2 à 12 semaines), badges.
+- **Habitudes et jalons** : séances de la semaine (Push, Pull, Legs) et série de semaines complètes, pas et sommeil en moyenne sur 7 jours, protéines en premier, jours sans alcool, jalons de poids (−2,5 à −10 kg, mesurés sur la moyenne), de tour de taille (2 cm au-dessus de la cible, la cible, 2 cm en dessous), de régularité (2 à 12 semaines), badges.
 - **Niveau** : 1 + un niveau par kilo perdu (meilleure moyenne atteinte) + un niveau par tranche de 4 semaines complètes. Un niveau acquis reste acquis.
 - Un rythme plus rapide que la cible n'est jamais félicité : la tuile invite à en parler à Samuel.
 
